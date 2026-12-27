@@ -3,6 +3,7 @@ import { addDays, isDay } from '../../../shared/dates.ts';
 import { sameName } from '../../../shared/insight/learn.ts';
 import { METHODS, type Expense, type Method } from '../../../shared/items.ts';
 import { formatMoney, parseMoney, plainMoney } from '../../../shared/money.ts';
+import { CategoryIcon } from '../category.tsx';
 import { useData } from '../data.tsx';
 import { useStore } from '../session.tsx';
 import { change } from '../store.ts';
@@ -66,7 +67,7 @@ export function ExpenseSheet({ editing, onClose }: { editing: Editing; onClose: 
         <fieldset>
           <legend>Category</legend>
           <div className="chips">
-            {choices.map((c) => <label key={c.id}><input type="radio" name="category" checked={categoryId === c.id} onChange={() => setPicked(c.id)} /><span><i aria-hidden="true">{c.icon}</i>{c.name}</span></label>)}
+            {choices.map((c) => <label key={c.id}><input type="radio" name="category" checked={categoryId === c.id} onChange={() => setPicked(c.id)} /><span><CategoryIcon category={c} />{c.name}</span></label>)}
           </div>
           {suggested && <p className="hint" role="status">{category(suggested).name} is suggested from the note. Tap another to change it.</p>}
           {!choices.length && <p className="hint">Your categories are still loading. They appear after the first sync.</p>}

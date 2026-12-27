@@ -3,7 +3,8 @@ import { byCategory, limitFor, runningTotal, sum } from '../../../shared/budget.
 import { addMonths, daysInMonth, monthOf, showMonth } from '../../../shared/dates.ts';
 import { forecast, roughly } from '../../../shared/insight/forecast.ts';
 import { formatMoney } from '../../../shared/money.ts';
-import { MonthColumns, PaceChart } from '../charts.tsx';
+import { DayStrip, MonthColumns, PaceChart } from '../charts.tsx';
+import { tint } from '../category.tsx';
 import { useData } from '../data.tsx';
 import { MonthPicker, useMonth } from '../ui.tsx';
 
@@ -39,6 +40,7 @@ export function TrendsScreen() {
             {ahead && <p className="hint">Heading for about {formatMoney(roughly(ahead.likely))} by the end of the month, most likely between {formatMoney(Math.max(ahead.spent, roughly(ahead.low)))} and {formatMoney(roughly(ahead.high))}. This goes by your last {ahead.basis} days{ahead.due.length > 0 && ` and ${ahead.due.length === 1 ? 'a bill' : `${ahead.due.length} bills`} still due`}.</p>}
             <PaceChart ahead={ahead} now={runningTotal(now, month, today)} last={last.length ? runningTotal(last, before, today) : []} month={month} before={before} limit={limitFor(budgets, month, null)} />
           </section>
+          {now.length > 0 && <section className="panel"><h2>Day by day</h2><DayStrip expenses={now} month={month} today={today} /></section>}
           <section className="panel">
             <h2>Six months</h2>
             <MonthColumns data={six} selected={month} partial={current ? month : ''} onPick={setMonth} />
@@ -47,7 +49,7 @@ export function TrendsScreen() {
             <h2>Categories</h2>
             <table className="compare">
               <thead><tr><th scope="col">Category</th><th scope="col" className="n">{showMonth(month).split(' ')[0]}</th><th scope="col" className="n">{partial ? `Same days in ${old}` : `Than ${old}`}</th></tr></thead>
-              <tbody>{rows.map((r) => <tr key={r.id}><th scope="row"><span>{category(r.id).name}</span><i style={{ width: `${(r.now / max) * 100}%` }} /></th><td className="n">{formatMoney(r.now)}</td><td className="n soft">{last.length ? diff(r.now - r.last) : 'Nothing to compare'}</td></tr>)}</tbody>
+              <tbody>{rows.map((r) => <tr key={r.id}><th scope="row"><span>{category(r.id).name}</span><i style={{ ...tint(r.id), width: `${(r.now / max) * 100}%` }} /></th><td className="n">{formatMoney(r.now)}</td><td className="n soft">{last.length ? diff(r.now - r.last) : 'Nothing to compare'}</td></tr>)}</tbody>
             </table>
           </section>
         </>

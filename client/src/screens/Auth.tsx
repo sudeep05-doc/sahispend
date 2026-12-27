@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { Me } from '../../../shared/items.ts';
 import { api } from '../api.ts';
 import { useSession } from '../session.tsx';
@@ -23,7 +24,10 @@ export function RecoveryCode({ code, done }: { code: string; done: () => void })
 
 export function AuthScreen() {
   const { me, locked, store, enter, forget } = useSession();
-  const [mode, setMode] = useState<Mode>('in');
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<Mode>(pathname === '/signup' && !locked ? 'up' : 'in');
+  const open = (user: Me) => { if (pathname === '/signin' || pathname === '/signup') navigate('/', { replace: true }); enter(user); };
   const [form, setForm] = useState({ name: '', email: me?.email ?? '', password: '', code: '' });
   const [saved, setSaved] = useState<{ user: Me; recoveryCode: string } | null>(null);
   const [slow, setSlow] = useState(false);
@@ -36,20 +40,20 @@ export function AuthScreen() {
   const bind = (k: keyof typeof form) => ({ value: form[k], onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }), error: error?.field === k ? error.text : undefined });
   const submit = run(async () => {
     const { name, email, password, code } = form;
-    if (mode === 'in') return enter((await api<{ user: Me }>('POST', '/auth/login', { email, password })).user);
+    if (mode === 'in') return open((await api<{ user: Me }>('POST', '/auth/login', { email, password })).user);
     setSaved(await api('POST', mode === 'up' ? '/auth/signup' : '/auth/recover', mode === 'up' ? { name, email, password } : { email, code, password }));
   });
 
   return (
     <div className="auth">
       <header className="auth-side">
-        <p className="brand"><b aria-hidden="true">₹</b>SahiSpend</p>
-        <h1>Know where your money went, down to the paisa.</h1>
-        <p>Works without a connection. Your spending is yours: no ads, no bank logins.</p>
+        {locked ? <p className="brand"><b aria-hidden="true">₹</b>SahiSpend</p> : <Link to="/" className="brand"><b aria-hidden="true">₹</b>SahiSpend</Link>}
+        <h1>Know what’s right to spend.</h1>
+        <p>Your spending is yours: no ads, no bank logins, and it works without a connection.</p>
       </header>
       <main>
         {saved ? (
-          <><h2>Save your recovery code</h2><RecoveryCode code={saved.recoveryCode} done={() => enter(saved.user)} /></>
+          <><h2>Save your recovery code</h2><RecoveryCode code={saved.recoveryCode} done={() => open(saved.user)} /></>
         ) : (
           <>
             <h2>{locked ? 'Sign in again' : mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create your account' : 'Reset your password'}</h2>

@@ -27,7 +27,7 @@ async function device() {
 }
 type Device = Awaited<ReturnType<typeof device>>;
 const saved = (email: string) => s.db.users.findOne({ email }).then((u) => s.db.items.find({ user: u!._id, 'item.kind': 'expense', deleted: false }).toArray()).then((l) => l.map((x) => x.item as any));
-const type = async (d: Device, text: string) => { await d.fill('Type an expense, paste bank messages or ask a question', text); await d.press('Read'); await d.sees('Check before adding'); };
+const type = async (d: Device, text: string) => { await d.fill('Type an expense, bank message or question', text); await d.press('Read'); await d.sees('Check before adding'); };
 const pick = async (d: Device, ...files: string[]) => { const i = (await d.page.waitForSelector('input[type=file]', { timeout: 6000 })) as ElementHandle<HTMLInputElement>; await i.uploadFile(...files); };
 const rows = (d: Device) => d.page.$$eval('.checks > li', (l) => l.map((r) => ({ on: (r.querySelector('[type=checkbox]') as HTMLInputElement).checked, note: (r.querySelector('.what') as HTMLInputElement).value, amount: (r.querySelector('.sum input') as HTMLInputElement).value, category: (r.querySelector('.cat') as HTMLSelectElement).value, date: (r.querySelector('.day') as HTMLInputElement).value, why: r.querySelector('.why')?.textContent ?? '' })));
 const addAll = async (d: Device) => { await d.page.$eval('.bar .primary', (e) => (e as HTMLElement).click()); };

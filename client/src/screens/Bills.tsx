@@ -4,6 +4,7 @@ import { addDays, isDay, showDay } from '../../../shared/dates.ts';
 import { changedAmount, dueList, findBills, showRhythm, toCalendar, type Due } from '../../../shared/insight/bills.ts';
 import { METHODS, type Bill, type Method } from '../../../shared/items.ts';
 import { formatMoney, parseMoney, plainMoney } from '../../../shared/money.ts';
+import { CategoryIcon } from '../category.tsx';
 import { useData } from '../data.tsx';
 import { download } from '../files.ts';
 import { useStore } from '../session.tsx';
@@ -22,7 +23,7 @@ const payment = (b: Bill, today: string): Editing => ({ start: { amount: b.varie
 
 export function BillRow({ bill: b, edit, open, children }: { bill: Due; edit: (e: Editing) => void; open?: () => void; children?: React.ReactNode }) {
   const { category, today } = useData();
-  const text = <><i aria-hidden="true">{category(b.categoryId).icon}</i><span><b>{b.name}</b><small className={b.late ? 'bad' : ''}>{dueText(b)}</small></span><strong>{price(b)}</strong></>;
+  const text = <><CategoryIcon category={category(b.categoryId)} /><span><b>{b.name}</b><small className={b.late ? 'bad' : ''}>{dueText(b)}</small></span><strong>{price(b)}</strong></>;
   return (
     <li className="bill">
       {open ? <button className="what" onClick={open}>{text}<span className="sr">Change this bill</span></button> : <div className="what">{text}</div>}
@@ -79,7 +80,7 @@ function BillSheet({ bill, onClose }: { bill: Bill | Due | null; onClose: () => 
           <Field label="Next due" type="date" value={start} onChange={(e) => setStart(e.target.value)} error={tried && !good ? 'Pick a date' : undefined} />
         </div>
         <div className="two">
-          <div className="field"><label htmlFor="b-c">Category</label><select id="b-c" value={categoryId} aria-invalid={tried && !categoryId ? true : undefined} onChange={(e) => setCategory(e.target.value)}><option value="">Choose</option>{categoryId && !categories.some((c) => c.id === categoryId) && <option value={categoryId}>{category(categoryId).name}</option>}{categories.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select></div>
+          <div className="field"><label htmlFor="b-c">Category</label><select id="b-c" value={categoryId} aria-invalid={tried && !categoryId ? true : undefined} onChange={(e) => setCategory(e.target.value)}><option value="">Choose</option>{categoryId && !categories.some((c) => c.id === categoryId) && <option value={categoryId}>{category(categoryId).name}</option>}{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div className="field"><label htmlFor="b-m">Paid with</label><select id="b-m" value={method} onChange={(e) => setMethod(e.target.value as Method)}>{Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         </div>
         {tried && !categoryId && <p className="error" role="alert">Pick a category</p>}
@@ -112,7 +113,7 @@ export function BillsScreen({ edit }: { edit: (e: Editing) => void }) {
           <p className="hint">Found in your expenses. Add the ones you want to be reminded about.</p>
           <ul className="found">{found.map((b) => (
             <li key={b.id}>
-              <span><i aria-hidden="true">{category(b.categoryId).icon}</i><span><b>{b.name}</b><small>{price(b)}, {showRhythm(b).toLowerCase()}</small></span></span>
+              <span><CategoryIcon category={category(b.categoryId)} /><span><b>{b.name}</b><small>{price(b)}, {showRhythm(b).toLowerCase()}</small></span></span>
               <span className="row"><button onClick={() => void refuse(b)} aria-label={`${b.name} is not a bill`}>Not a bill</button><button onClick={() => void accept(b)} aria-label={`Add ${b.name} to bills`}>Add</button></span>
             </li>
           ))}</ul>

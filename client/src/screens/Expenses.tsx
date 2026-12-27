@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { sum } from '../../../shared/budget.ts';
 import { monthOf, showMonth } from '../../../shared/dates.ts';
 import { METHODS } from '../../../shared/items.ts';
@@ -14,7 +15,10 @@ export function ExpensesScreen({ edit }: { edit: (e: Editing) => void }) {
   const [month, setMonth] = useMonth();
   const [everything, setEverything] = useState(false);
   const [text, setText] = useState('');
-  const [cat, setCat] = useState('');
+  // In the address, so a ring on Home can open its own expenses
+  const [params, setParams] = useSearchParams();
+  const cat = params.get('c') ?? '';
+  const setCat = (id: string) => setParams((p) => { if (id) p.set('c', id); else p.delete('c'); return p; }, { replace: true });
   const [method, setMethod] = useState('');
   const [shown, setShown] = useState(STEP);
   const query = useDeferredValue(text.trim().toLowerCase());

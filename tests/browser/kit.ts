@@ -37,13 +37,12 @@ export function actions(page: Page, base: string) {
     },
     choose: (name: string) => until(`choice ${name}`, () => page.$$eval('dialog .chips label', (l, n) => { const i = l.find((e) => e.textContent!.endsWith(n))?.querySelector('input'); i?.click(); return Boolean(i); }, name)),
     async signUp(email: string) {
-      await page.goto(base);
-      await a.press('Create an account');
+      await page.goto(`${base}/signup`);
       await a.fill('Your name', 'Asha'); await a.fill('Email', email); await a.fill('Password', PASSWORD);
       await a.press('Create account'); await a.press('I’ve saved it');
       await a.sees('This month');
     },
-    async signIn(email: string) { await page.goto(base); await a.fill('Email', email); await a.fill('Password', PASSWORD); await a.press('Sign in'); await a.sees('This month'); },
+    async signIn(email: string) { await page.goto(`${base}/signin`); await a.fill('Email', email); await a.fill('Password', PASSWORD); await a.press('Sign in'); await a.sees('This month'); },
     async add(amount: string, category: string, note: string) {
       await a.press('Add expense');
       await a.fill('Amount in rupees', amount); await a.choose(category); await a.fill('Note (optional)', note);

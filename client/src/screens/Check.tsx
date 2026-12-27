@@ -83,7 +83,7 @@ export function CheckScreen() {
               <input className="what" aria-label="Note" placeholder="What was it?" maxLength={300} value={d.note} onChange={(e) => edit(d.id, { note: e.target.value })} />
               <span className="sum"><i aria-hidden="true">₹</i><input aria-label={`Amount for ${name}`} inputMode="decimal" value={d.typed} aria-invalid={gap.amount || undefined} onChange={(e) => edit(d.id, { typed: e.target.value })} /></span>
               <select className="cat" aria-label={`Category for ${name}`} value={d.categoryId ?? ''} aria-invalid={gap.category || undefined} onChange={(e) => setCategory(d.id, e.target.value)}>
-                <option value="">Category?</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                <option value="">Category?</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <input className="day" type="date" aria-label={`Date for ${name}`} max={today} value={d.date} aria-invalid={gap.date || undefined} onChange={(e) => edit(d.id, { date: e.target.value })} />
               <select className="how" aria-label={`Payment for ${name}`} value={d.method} onChange={(e) => edit(d.id, { method: e.target.value as Method })}>{Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>

@@ -56,7 +56,13 @@ export type OpResult =
   | { id: string; status: 'refused'; reason: string };
 export interface SyncReply { results: OpResult[]; items: Stored[]; cursor: number; more: boolean }
 
-export interface Me { id: string; name: string; email: string }
+export interface Me {
+  id: string;
+  name: string;
+  email: string;
+  /** Set while trying the app with made-up data: the day it was started. Nothing goes to the server. */
+  demo?: string;
+}
 
 export const budgetId = (categoryId: string | null, from: string) => `budget:${categoryId ?? 'total'}:${from}`;
 

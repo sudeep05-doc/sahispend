@@ -5,6 +5,7 @@ import { monthOf, showMonth } from '../../../shared/dates.ts';
 import { headingOver, roughly } from '../../../shared/insight/forecast.ts';
 import { budgetId } from '../../../shared/items.ts';
 import { formatMoney, parseMoney, plainMoney } from '../../../shared/money.ts';
+import { CategoryIcon, tint } from '../category.tsx';
 import { useData } from '../data.tsx';
 import { useStore } from '../session.tsx';
 import { change } from '../store.ts';
@@ -65,8 +66,8 @@ export function BudgetsScreen() {
         <section className="panel">
           <h2>By category</h2>
           <ul className="budget-rows">{set.map((r) => (
-            <li key={r.id}><button onClick={() => setOpen(r)}>
-              <p><span><i aria-hidden="true">{r.icon}</i>{r.name}</span><b>{formatMoney(r.spent)} <small>of {formatMoney(r.limit!)}</small></b></p>
+            <li key={r.id} style={tint(r.id)}><button onClick={() => setOpen(r)}>
+              <p><span><CategoryIcon category={r} />{r.name}</span><b>{formatMoney(r.spent)} <small>of {formatMoney(r.limit!)}</small></b></p>
               <Meter value={r.spent} max={r.limit!} label={`${r.name} budget used`} /><small>{state(r.spent, r.limit!)}{over.has(r.id) && <span className="bad">, heading for about {formatMoney(roughly(over.get(r.id)!))}</span>}</small><span className="sr">Change this budget</span>
             </button></li>
           ))}</ul>
@@ -75,7 +76,7 @@ export function BudgetsScreen() {
       {unset.length > 0 && (
         <section className="panel">
           <h2>No limit set</h2>
-          <ul className="plain">{unset.map((r) => <li key={r.id}><span><i aria-hidden="true">{r.icon}</i>{r.name}</span><span className="soft">{r.spent > 0 && `${formatMoney(r.spent)} spent`}</span><button onClick={() => setOpen(r)} aria-label={`Set ${r.name} budget`}>Set</button></li>)}</ul>
+          <ul className="plain">{unset.map((r) => <li key={r.id}><span><CategoryIcon category={r} />{r.name}</span><span className="soft">{r.spent > 0 && `${formatMoney(r.spent)} spent`}</span><button onClick={() => setOpen(r)} aria-label={`Set ${r.name} budget`}>Set</button></li>)}</ul>
         </section>
       )}
       {open && <BudgetSheet {...open} month={month} limit={limitFor(budgets, month, open.id)} onClose={() => setOpen(null)} />}

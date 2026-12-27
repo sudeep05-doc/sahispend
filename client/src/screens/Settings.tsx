@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Category } from '../../../shared/items.ts';
 import { api } from '../api.ts';
+import { CategoryIcon } from '../category.tsx';
 import { useData } from '../data.tsx';
 import { download, toBackup, toCsv } from '../files.ts';
 import { useSession, useStore } from '../session.tsx';
 import { change } from '../store.ts';
 import { Field, Sheet, useToast, useWork } from '../ui.tsx';
 import { RecoveryCode } from './Auth.tsx';
+import { TryNote } from './Welcome.tsx';
 
 interface Device { id: string; device: string; seenAt: string; current: boolean }
 
@@ -39,6 +41,7 @@ function CategorySheet({ category, onClose }: { category: Category | null; onClo
     <Sheet title={category ? 'Edit category' : 'New category'} onClose={onClose}>
       <form onSubmit={save} noValidate>
         <div className="pair"><Field label="Icon" maxLength={8} value={icon} onChange={(e) => setIcon(e.target.value)} /><Field label="Name" maxLength={40} data-focus="" value={name} onChange={(e) => setName(e.target.value)} error={error?.field === 'name' ? error.text : undefined} /></div>
+        <p className="hint">Type or paste any emoji to use it as the icon.</p>
         <div className="actions"><button className="primary" disabled={busy}>Save category</button></div>
       </form>
       {category && others.length > 0 && (
@@ -91,7 +94,7 @@ export function SettingsScreen() {
   const [theme, setTheme] = useState(localStorage.getItem('sahispend.theme') ?? 'auto');
   const [leaving, setLeaving] = useState(false);
   const load = useCallback(() => api<{ devices: Device[] }>('GET', '/auth/devices').then((r) => setDevices(r.devices), (e: Error) => setDevices(e.message)), []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (!me!.demo) void load(); }, [load, me]);
 
   const signOut = async () => {
     setLeaving(true);
@@ -105,19 +108,19 @@ export function SettingsScreen() {
   return (
     <>
       <div className="title"><h1>Settings</h1></div>
-      <section className="panel">
+      {me!.demo ? <TryNote /> : <section className="panel">
         <h2>Account</h2>
         <p>{me!.name}<br /><span className="soft">{me!.email}</span></p>
         <p className="hint">{sync.at ? `Last synced at ${new Date(sync.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}.` : 'Not synced since you opened the app.'} {pending.size ? `${pending.size} not synced yet.` : 'Nothing waiting.'}</p>
         <div className="row"><button onClick={() => void syncNow()} disabled={sync.state === 'syncing'}>Sync now</button><button onClick={() => void signOut()} disabled={leaving}>{leaving ? 'Signing out…' : 'Sign out'}</button></div>
-      </section>
+      </section>}
       <section className="panel">
         <h2>Appearance</h2>
         <div className="chips small" role="radiogroup" aria-label="Appearance">{[['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, n]) => <label key={v}><input type="radio" name="theme" checked={theme === v} onChange={() => { setTheme(v!); localStorage.setItem('sahispend.theme', v!); (window as any).applyTheme(); }} /><span>{n}</span></label>)}</div>
       </section>
       <section className="panel">
         <header><h2>Categories</h2><button onClick={() => setCat('new')}>New category</button></header>
-        <ul className="tags">{categories.map((c) => <li key={c.id}><button onClick={() => setCat(c)} aria-label={`Edit ${c.name}`}><i aria-hidden="true">{c.icon}</i>{c.name}</button></li>)}</ul>
+        <ul className="tags">{categories.map((c) => <li key={c.id}><button onClick={() => setCat(c)} aria-label={`Edit ${c.name}`}><CategoryIcon category={c} />{c.name}</button></li>)}</ul>
       </section>
       <section className="panel">
         <h2>Your data</h2>
@@ -127,16 +130,16 @@ export function SettingsScreen() {
           <button onClick={() => { download(`sahispend-backup-${today}.json`, toBackup(expenses, categories, budgets, bills), 'application/json'); toast('Backup downloaded'); }}>Full backup (JSON)</button>
         </div>
       </section>
-      <section className="panel">
+      {!me!.demo && <section className="panel">
         <h2>Signed-in devices</h2>
         {typeof devices === 'string' ? <p className="hint">{devices}</p> : !devices ? <p className="hint">Loading…</p> : (
           <ul className="plain">{devices.map((d) => <li key={d.id}><span>{d.device}</span><span className="soft">{d.current ? 'This device' : `Seen ${new Date(d.seenAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}</span>{!d.current && <button aria-label={`Sign out ${d.device}`} onClick={() => api('DELETE', `/auth/devices/${d.id}`).then(() => { toast(`${d.device} signed out`); void load(); }, (e: Error) => toast(e.message))}>Sign out</button>}</li>)}</ul>
         )}
-      </section>
-      <section className="panel">
+      </section>}
+      {!me!.demo && <section className="panel">
         <h2>Security</h2>
         <div className="row"><button onClick={() => setSecure('password')}>Change password</button><button onClick={() => setSecure('code')}>New recovery code</button><button className="danger" onClick={() => setSecure('delete')}>Delete account</button></div>
-      </section>
+      </section>}
       {cat && <CategorySheet category={cat === 'new' ? null : cat} onClose={() => setCat(null)} />}
       {secure && <PasswordSheet mode={secure} onClose={() => setSecure(null)} />}
     </>

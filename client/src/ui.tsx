@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { addMonths, monthOf, showMonth } from '../../shared/dates.ts';
+import { formatMoney } from '../../shared/money.ts';
 import { ApiError } from './api.ts';
 import { useData } from './data.tsx';
+import { useSession } from './session.tsx';
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -91,9 +93,36 @@ export function Meter({ value, max, label }: { value: number; max: number; label
   );
 }
 
+/** The last amount counted to, so coming back after adding an expense counts on from there */
+let counted = { who: '', paise: 0 };
+/** Counts to a new amount, so a change is seen and not only read. Screen readers get the amount itself. */
+export function Money({ paise }: { paise: number }) {
+  const who = useSession().me!.id;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const before = () => (counted.who === who ? counted.paise : 0);
+  const [shown, setShown] = useState(() => (calm ? paise : before()));
+  useEffect(() => {
+    const start = before(), begin = performance.now();
+    counted = { who, paise };
+    if (start === paise || calm) return setShown(paise);
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - begin) / 550));
+      setShown(t === 1 ? paise : Math.round((start + (paise - start) * (1 - (1 - t) ** 4)) / 100) * 100);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    // A page in the background draws no frames, and must still end on the right amount.
+    const end = setTimeout(() => setShown(paise), 700);
+    return () => { cancelAnimationFrame(frame); clearTimeout(end); };
+  }, [paise, who]);
+  return <><span aria-hidden="true">{formatMoney(shown)}</span><span className="sr">{formatMoney(paise)}</span></>;
+}
+
 const PATHS = {
+  ask: 'M4 5h16v11h-8l-4.5 4v-4H4zM9.5 9a2.5 2.5 0 1 1 3.300 2.400c-.6.2-.8.5-.8 1', bills: 'M5 6h14v14H5zM5 10.5h14M9 4v4M15 4v4M9 15l2 2 4-4',
   home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', list: 'M5 6h14M5 12h14M5 18h9', budget: 'M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z',
-  trends: 'M4 19h16M7 16v-5M12 16V6M17 16v-8', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18',
+  trends: 'M4 19h16M7 16v-5M12 16V6M17 16v-8', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', plus: 'M12 5v14M5 12h14', check: 'M4.5 12.5l5 5 10-11', close: 'M6 6l12 12M18 6 6 18',
   left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4', receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18z',
 };
 export function Icon({ name }: { name: keyof typeof PATHS }) {

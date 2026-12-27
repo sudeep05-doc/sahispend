@@ -1,7 +1,7 @@
 import '@fontsource-variable/anek-latin';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { CaptureProvider, useCapture } from './capture.tsx';
 import { DataProvider, useData } from './data.tsx';
 import { AskScreen } from './screens/Ask.tsx';
@@ -15,18 +15,21 @@ import { HomeScreen } from './screens/Home.tsx';
 import { ReviewScreen } from './screens/Review.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
 import { TrendsScreen } from './screens/Trends.tsx';
+import { TryBar, WelcomeScreen } from './screens/Welcome.tsx';
 import { SessionProvider, useSession } from './session.tsx';
 import './styles.css';
 import { Icon, ToastProvider } from './ui.tsx';
 
 const PAGES = [
-  { to: '/', name: 'Home', icon: 'home' }, { to: '/expenses', name: 'Expenses', icon: 'list' },
-  { to: '/budgets', name: 'Budgets', icon: 'budget' }, { to: '/trends', name: 'Trends', icon: 'trends' }, { to: '/settings', name: 'Settings', icon: 'settings' },
+  // The first four fit a phone's bottom bar, with Add in the middle. The rest are a tap away on Home or at the top.
+  { to: '/', name: 'Home', icon: 'home', phone: true }, { to: '/expenses', name: 'Expenses', icon: 'list', phone: true },
+  { to: '/budgets', name: 'Budgets', icon: 'budget', phone: true }, { to: '/trends', name: 'Trends', icon: 'trends', phone: true },
+  { to: '/ask', name: 'Ask', icon: 'ask', phone: false }, { to: '/bills', name: 'Bills', icon: 'bills', phone: false }, { to: '/settings', name: 'Settings', icon: 'settings', phone: false },
 ] as const;
 
 /** Says where your changes are, in words */
 function SyncNote() {
-  const { sync, syncNow } = useSession();
+  const { me, sync, syncNow } = useSession();
   const { pending } = useData();
   const waiting = [...pending.values()].filter((p) => p.state === 'waiting').length;
   const stuck = pending.size - waiting;
@@ -35,6 +38,7 @@ function SyncNote() {
     : sync.state === 'offline' ? (waiting ? `${count} saved on this device` : 'Working offline')
     : sync.state === 'waking' ? (waiting ? `${count} saved here, server waking up` : 'Server waking up')
     : sync.state === 'error' ? 'Couldn’t sync, trying again' : waiting ? `${count} to send` : stuck ? `${stuck} not synced, needs your decision` : sync.at ? 'All synced' : 'Checking…';
+  if (me!.demo) return <p className="sync"><i aria-hidden="true" /><span>Sample data</span></p>;
   return <button className={`sync ${sync.state}`} onClick={() => void syncNow()} title="Sync now"><i aria-hidden="true" /><span>{text}</span></button>;
 }
 
@@ -50,7 +54,7 @@ function Shell() {
   useEffect(() => { if ('setAppBadge' in navigator) (owed ? navigator.setAppBadge(owed) : navigator.clearAppBadge()).catch(() => {}); }, [owed]);
   const review = [...pending.values()].filter((p) => p.state !== 'waiting').length;
   useEffect(() => { if (params.has('add')) { setEditing('new'); setParams((p) => { p.delete('add'); return p; }, { replace: true }); } }, [params, setParams]);
-  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? ({ '/check': 'Check', '/ask': 'Ask', '/bills': 'Bills' }[pathname] ?? 'Review')} · SahiSpend`; }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? (pathname === '/check' ? 'Check' : 'Review')} · SahiSpend`; }, [pathname]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest('input, select, textarea, dialog')) { e.preventDefault(); setEditing('new'); }
@@ -60,15 +64,17 @@ function Shell() {
   }, []);
 
   return (
-    <div className={`shell${pathname === '/settings' || pathname === '/review' || pathname === '/check' || pathname === '/bills' || pathname === '/ask' ? ' quiet' : ''}`}>
+    <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
       <aside>
         <Link to="/" className="brand"><b aria-hidden="true">₹</b>SahiSpend</Link>
-        <nav aria-label="Main">{PAGES.map((p) => <NavLink key={p.to} to={p.to} end={p.to === '/'}><Icon name={p.icon} /><span>{p.name}</span></NavLink>)}</nav>
+        <nav aria-label="Main">{PAGES.map((p) => <NavLink key={p.to} to={p.to} end={p.to === '/'} className={p.phone ? undefined : 'wide-only'}><Icon name={p.icon} /><span>{p.name}</span></NavLink>)}</nav>
         <button className="primary add" onClick={() => setEditing('new')} aria-keyshortcuts="n"><Icon name="plus" /><span>Add expense</span></button>
         <SyncNote />
+        <Link to="/settings" className="gear" aria-label="Settings"><Icon name="settings" /></Link>
       </aside>
       <main id="main" tabIndex={-1}>
+        <TryBar />
         {review > 0 && pathname !== '/review' && <Link to="/review" className="alert"><b>{review} {review === 1 ? 'change needs' : 'changes need'} your decision</b><span>Review</span></Link>}
         {drafts.length > 0 && pathname !== '/check' && <Link to="/check" className="alert wait"><b>{drafts.length} waiting for you to check</b><span>Check</span></Link>}
         <Routes>
@@ -81,6 +87,7 @@ function Shell() {
           <Route path="/bills" element={<BillsScreen edit={setEditing} />} />
           <Route path="/check" element={<CheckScreen />} />
           <Route path="/review" element={<ReviewScreen />} />
+          {['/signin', '/signup'].map((p) => <Route key={p} path={p} element={<Navigate to="/" replace />} />)}
           <Route path="*" element={<div className="empty"><h1>That page isn’t here</h1><Link to="/">Go to Home</Link></div>} />
         </Routes>
       </main>
@@ -94,8 +101,9 @@ function UpdateNotice() {
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
     let updating = false;
-    const had = Boolean(navigator.serviceWorker.controller);
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !updating) { updating = true; location.reload(); } });
+    // On a first visit the worker takes over quietly. Any later change is a new version, so the page reloads to match it.
+    let had = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !updating) { updating = true; location.reload(); } had = true; });
     void navigator.serviceWorker.register('/sw.js').then((reg) => {
       const look = () => { if (reg.waiting && navigator.serviceWorker.controller) setWorker(reg.waiting); };
       look();
@@ -107,7 +115,9 @@ function UpdateNotice() {
 
 function App() {
   const { me, locked } = useSession();
-  if (!me || locked) return <AuthScreen />;
+  const { pathname } = useLocation();
+  if (!me && pathname === '/') return <WelcomeScreen />;
+  if (!me || locked) return <AuthScreen key={pathname} />;
   return <DataProvider key={me.id} loading={<div className="splash" role="status">Opening your expenses…</div>}><CaptureProvider><Shell /></CaptureProvider></DataProvider>;
 }
 

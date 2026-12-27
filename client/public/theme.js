@@ -5,7 +5,7 @@
     const choice = localStorage.getItem('sahispend.theme') || 'auto';
     const on = choice === 'dark' || (choice === 'auto' && dark.matches);
     document.documentElement.dataset.theme = on ? 'dark' : 'light';
-    document.querySelector('meta[name=theme-color]').content = on ? '#151714' : '#f4f5f2';
+    document.querySelector('meta[name=theme-color]').content = on ? '#11131d' : '#f4f5f9';
   };
   window.applyTheme();
   dark.addEventListener('change', window.applyTheme);

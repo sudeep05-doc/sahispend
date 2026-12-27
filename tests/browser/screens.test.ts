@@ -42,7 +42,8 @@ for (const [width, dark] of [[1280, false], [390, true], [320, false], [768, tru
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
     const d = actions(page, s.url.replace('/api', ''));
     await page.goto(s.url.replace('/api', ''));
-    await page.waitForSelector('form'); await check(page, 'sign in');
+    await page.waitForSelector('.pitch'); await check(page, 'welcome');
+    for (const path of ['/signin', '/signup']) { await page.goto(s.url.replace('/api', '') + path); await page.waitForSelector('form'); await check(page, path); }
     await d.signIn('many@example.com'); await d.synced();
     for (const name of ['Home', 'Expenses', 'Budgets', 'Trends', 'Settings']) { await d.go(name); if (name === 'Settings') await d.sees('This device'); await wait(150); await check(page, name); }
     for (const [path, says] of [['/ask', 'Questions to try'], ['/ask?q=Where+did+my+money+go%3F', 'you spent'], ['/ask?q=how+much+on+zomatto', 'Did you mean'], ['/ask?q=average+per+month', 'on average'], ['/bills', 'Coming up']] as const) {

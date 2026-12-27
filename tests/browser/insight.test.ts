@@ -10,7 +10,7 @@ let b: Browser;
 let n = 0;
 before(async () => { [s, b] = await Promise.all([serve({}, false, 'dist'), chrome()]); });
 after(async () => { await quit(b); await s.stop(); });
-const BOX = 'Type an expense, paste bank messages or ask a question';
+const BOX = 'Type an expense, bank message or question';
 
 /** A signed-in page for an account that already holds these items */
 async function having(items: object[]) {

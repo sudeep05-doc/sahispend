@@ -1,6 +1,7 @@
 import { addDays, showDay } from '../../../shared/dates.ts';
 import { METHODS, type Expense } from '../../../shared/items.ts';
 import { formatMoney } from '../../../shared/money.ts';
+import { CategoryIcon } from '../category.tsx';
 import { useData } from '../data.tsx';
 
 export function dayName(day: string, today: string) {
@@ -16,7 +17,7 @@ export function Rows({ list, edit, showDate }: { list: Expense[]; edit: (e: Expe
         return (
           <li key={e.id}>
             <button onClick={() => edit(e)}>
-              <i aria-hidden="true">{c.icon}</i>
+              <CategoryIcon category={c} />
               <span><b>{e.note || c.name}</b><small>{[e.note && c.name, METHODS[e.method], showDate && dayName(e.date, today)].filter(Boolean).join(', ')}{pending.has(e.id) && <em>Not synced yet</em>}</small></span>
               <strong>{formatMoney(e.amount)}</strong>
             </button>

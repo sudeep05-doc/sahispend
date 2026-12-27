@@ -4,6 +4,8 @@ An expense tracker you can rely on: exact to the paisa, usable with no connectio
 
 It rebuilds [Expense-Tracker-MERN](https://github.com/sudeep05-doc/Expense-Tracker-MERN). Stage 1 was the exact, offline base. Stage 2 added quick ways to put expenses in. Stage 3 learns from them: categories, bills, forecasts and answers to questions.
 
+**Try it without an account:** the welcome page opens the real app with made-up data. That data stays in the browser, the server is never contacted, and closing the sample deletes it.
+
 ## Ways to add an expense
 
 | You give it | Example |
@@ -37,14 +39,15 @@ npm install
 npm run start:local
 ```
 
-Open http://localhost:8788. For made-up data to explore, run `npm run sample` in a second terminal; the sign-in is at the top of `scripts/sample.ts`.
+Open http://localhost:8788 and press **Try it with sample data**. To have the same data in a real account on this computer, run `npm run sample` in a second terminal; the sign-in is at the top of `scripts/sample.ts`.
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development, with live reload on port 5178 |
 | `npm test` | Money, reading, insights, accounts, sync and import, against a real throwaway MongoDB |
-| `npm run test:browser` | Adding by text, photo and file, questions, bills, offline use, conflicts, accessibility and speed in real Chrome |
+| `npm run test:browser` | The welcome page and sample, adding by text, photo and file, questions, bills, offline use, conflicts, accessibility and speed in real Chrome |
 | `npm run check` | Type check |
+| `npm run shots` | Retakes the welcome page's pictures from the running app. Run it after changing how a screen looks, then build again |
 
 ## How it works
 
@@ -67,6 +70,8 @@ Open http://localhost:8788. For made-up data to explore, run `npm run sample` in
 **The forecast** (`shared/insight/forecast.ts`) is what's spent, plus bills still due, plus ordinary days at your own pace. It waits for four weeks of history.
 
 **Questions** (`shared/insight/ask.ts`) are turned into a filter and a sum by written rules, not by a language model. Ordinary arithmetic then gives the answer, so a figure is never made up. Each answer shows what it was based on, names any word it didn't understand, and compares part of this month with the same days of the last. Questions are never sent anywhere.
+
+**Look.** Marigold fills, ink blue writes, and every category has its own colour and drawing (`client/src/category.tsx`), always next to its name. Amounts count up and rings fill briefly; with "reduce motion" on, they simply appear.
 
 **Budgets** apply from one month until a later one replaces them, so changing today's budget never rewrites the past.
 
