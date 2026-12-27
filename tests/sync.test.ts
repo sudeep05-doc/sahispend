@@ -169,3 +169,14 @@ test('one account’s changes can’t upload into another account open in the sa
   assert.equal(r.status, 401);
   assert.equal(await s.db.items.countDocuments({ user: b.user, 'item.kind': 'expense' }), 0);
 });
+test('bills reach every device, and one that breaks the rules is refused', async () => {
+  const [phone, laptop] = await account(2) as any;
+  const bill = { kind: 'bill', id: 'bill:rent', name: 'Rent', amount: 1200000, varies: false, unit: 'month', every: 1, start: '2026-12-01', categoryId: 'home', method: 'bank', off: false };
+  await phone.save(bill); await phone.sync(); await laptop.sync();
+  const { rev: _r, ...got } = (await laptop.store.items.get('bill:rent'));
+  assert.equal(got.name, 'Rent'); assert.equal(got.unit, 'month');
+  for (const over of [{ every: 0 }, { every: 1.5 }, { unit: 'year' }, { amount: -1 }, { start: '2026-02-30' }, { name: '' }, { extra: 1 }]) {
+    const r = await phone.b.post('/sync', { user: phone.user, since: 0, ops: [{ op: crypto.randomUUID(), base: 0, deleted: false, item: { ...bill, id: 'bill:bad', ...over } }] });
+    assert.ok(r.status === 400 || r.body.results[0].status !== 'ok', JSON.stringify(over));
+  }
+});

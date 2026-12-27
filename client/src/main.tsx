@@ -2,13 +2,14 @@ import '@fontsource-variable/anek-latin';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
-import type { Expense } from '../../shared/items.ts';
 import { CaptureProvider, useCapture } from './capture.tsx';
 import { DataProvider, useData } from './data.tsx';
+import { AskScreen } from './screens/Ask.tsx';
 import { AuthScreen } from './screens/Auth.tsx';
+import { BillsScreen, useBills } from './screens/Bills.tsx';
 import { BudgetsScreen } from './screens/Budgets.tsx';
 import { CheckScreen } from './screens/Check.tsx';
-import { ExpenseSheet } from './screens/ExpenseSheet.tsx';
+import { ExpenseSheet, type Editing } from './screens/ExpenseSheet.tsx';
 import { ExpensesScreen } from './screens/Expenses.tsx';
 import { HomeScreen } from './screens/Home.tsx';
 import { ReviewScreen } from './screens/Review.tsx';
@@ -38,14 +39,18 @@ function SyncNote() {
 }
 
 function Shell() {
-  const [editing, setEditing] = useState<Expense | 'new' | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [params, setParams] = useSearchParams();
   const { pathname } = useLocation();
   const { pending } = useData();
   const { list: drafts } = useCapture();
+  const { due } = useBills();
+  const owed = due.filter((b) => b.inDays <= 0).length;
+  // On phones that show it, the app's icon carries the number of bills due.
+  useEffect(() => { if ('setAppBadge' in navigator) (owed ? navigator.setAppBadge(owed) : navigator.clearAppBadge()).catch(() => {}); }, [owed]);
   const review = [...pending.values()].filter((p) => p.state !== 'waiting').length;
   useEffect(() => { if (params.has('add')) { setEditing('new'); setParams((p) => { p.delete('add'); return p; }, { replace: true }); } }, [params, setParams]);
-  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? (pathname === '/check' ? 'Check' : 'Review')} · SahiSpend`; }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? ({ '/check': 'Check', '/ask': 'Ask', '/bills': 'Bills' }[pathname] ?? 'Review')} · SahiSpend`; }, [pathname]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest('input, select, textarea, dialog')) { e.preventDefault(); setEditing('new'); }
@@ -55,7 +60,7 @@ function Shell() {
   }, []);
 
   return (
-    <div className={`shell${pathname === '/settings' || pathname === '/review' || pathname === '/check' ? ' quiet' : ''}`}>
+    <div className={`shell${pathname === '/settings' || pathname === '/review' || pathname === '/check' || pathname === '/bills' || pathname === '/ask' ? ' quiet' : ''}`}>
       <a className="skip" href="#main">Skip to content</a>
       <aside>
         <Link to="/" className="brand"><b aria-hidden="true">₹</b>SahiSpend</Link>
@@ -72,12 +77,14 @@ function Shell() {
           <Route path="/budgets" element={<BudgetsScreen />} />
           <Route path="/trends" element={<TrendsScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
+          <Route path="/ask" element={<AskScreen edit={setEditing} />} />
+          <Route path="/bills" element={<BillsScreen edit={setEditing} />} />
           <Route path="/check" element={<CheckScreen />} />
           <Route path="/review" element={<ReviewScreen />} />
           <Route path="*" element={<div className="empty"><h1>That page isn’t here</h1><Link to="/">Go to Home</Link></div>} />
         </Routes>
       </main>
-      {editing && <ExpenseSheet expense={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <ExpenseSheet editing={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }

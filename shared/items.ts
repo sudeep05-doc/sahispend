@@ -21,7 +21,23 @@ export interface Expense {
 export interface Category { kind: 'category'; id: string; name: string; icon: string }
 /** A monthly limit that applies from one month until a later budget replaces it. An amount of 0 ends it. */
 export interface Budget { kind: 'budget'; id: string; amount: number; categoryId: string | null; from: string }
-export type Item = Expense | Category | Budget;
+/** A payment that comes round again. `off` means "stop reminding me", and also stops it being suggested again. */
+export interface Bill {
+  kind: 'bill';
+  id: string;
+  name: string;
+  /** Whole paise. For one that varies, the usual amount */
+  amount: number;
+  varies: boolean;
+  unit: 'day' | 'month';
+  every: number;
+  /** One day it is due. The others are counted from here */
+  start: string;
+  categoryId: string;
+  method: Method;
+  off: boolean;
+}
+export type Item = Expense | Category | Budget | Bill;
 
 /** An item plus where it stands on the server. `rev` goes up with every change an account makes. */
 export type Stored = Item & { rev: number; deleted: boolean };

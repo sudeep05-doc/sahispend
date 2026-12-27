@@ -1,14 +1,15 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { sum } from '../../../shared/budget.ts';
 import { monthOf, showMonth } from '../../../shared/dates.ts';
-import { METHODS, type Expense } from '../../../shared/items.ts';
+import { METHODS } from '../../../shared/items.ts';
 import { formatMoney, parseMoney } from '../../../shared/money.ts';
 import { useData } from '../data.tsx';
 import { Icon, MonthPicker, useMonth } from '../ui.tsx';
+import type { Editing } from './ExpenseSheet.tsx';
 import { dayName, Rows } from './Rows.tsx';
 
 const STEP = 150;
-export function ExpensesScreen({ edit }: { edit: (e: Expense | 'new') => void }) {
+export function ExpensesScreen({ edit }: { edit: (e: Editing) => void }) {
   const { expenses, categories, category, today } = useData();
   const [month, setMonth] = useMonth();
   const [everything, setEverything] = useState(false);

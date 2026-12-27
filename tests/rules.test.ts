@@ -40,7 +40,7 @@ test('changing a budget leaves earlier months as they were', () => {
   assert.equal(limitFor(all, '2026-12', 'food'), 500000);
 });
 test('the daily allowance includes today and never rounds up', () => {
-  assert.deepEqual(pace(2000000, 3000000, '2026-12', '2026-12-29'), { limit: 3000000, left: 1000000, daysLeft: 3, perDay: 333333 });
+  assert.deepEqual(pace(2000000, 3000000, '2026-12', '2026-12-29'), { limit: 3000000, left: 1000000, daysLeft: 3, perDay: 333333, reserved: 0 });
   assert.equal(pace(3100000, 3000000, '2026-12', '2026-12-29')!.perDay, 0);
   assert.equal(pace(0, 3000000, '2026-11', '2026-12-29')!.daysLeft, 0);
   assert.equal(pace(5, null, '2026-12', '2026-12-29'), null);

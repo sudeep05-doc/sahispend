@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import type { Browser, Page } from 'puppeteer-core';
-import { addDays, today } from '../../shared/dates.ts';
+import { addDays, addMonths, monthOf, today } from '../../shared/dates.ts';
 import { browser, person, serve } from '../kit.ts';
 import { actions, assert, chrome, PASSWORD, quit, until, wait } from './kit.ts';
 
@@ -15,6 +15,10 @@ before(async () => {
   const cats = ['food', 'groceries', 'transport', 'home', 'bills'];
   const items = [
     { kind: 'budget', id: 'budget:total:2024-01', categoryId: null, from: '2024-01', amount: 2000000 }, { kind: 'budget', id: 'budget:food:2024-01', categoryId: 'food', from: '2024-01', amount: 10000 },
+    { kind: 'bill', id: 'bill:rent', name: 'Rent for the flat in Indiranagar', amount: 1850000, varies: false, unit: 'month', every: 1, start: addDays(today(), 2), categoryId: 'home', method: 'bank', off: false }, { kind: 'bill', id: 'bill:old', name: 'Gym', amount: 90000, varies: true, unit: 'month', every: 3, start: today(), categoryId: 'health', method: 'upi', off: true },
+    // Months above ₹20,000 have the widest labels
+    ...Array.from({ length: 6 }, (_, i) => ({ kind: 'expense', id: `big${i}`, amount: 2348000, date: `${addMonths(monthOf(today()), -i)}-01`, categoryId: 'learning', note: 'College fees', method: 'bank', at: i })),
+    { kind: 'expense', id: 'z1', amount: 30000, date: today(), categoryId: 'food', note: 'Zomato', method: 'upi', at: 1 },
     ...Array.from({ length: 5000 }, (_, i) => ({ kind: 'expense', id: `e${i}`, amount: 1000 + i, date: addDays(today(), -Math.floor(i / 7)), categoryId: cats[i % 5], note: `Entry ${i}`, method: 'upi', at: i })),
   ];
   await Promise.all(Array.from({ length: 26 }, (_, i) => items.slice(i * 200, (i + 1) * 200)).filter((l) => l.length).map((l) => api.post('/sync', { user: user.id, since: 1e9, ops: l.map((item) => ({ op: crypto.randomUUID(), base: 0, deleted: false, item })) })));
@@ -25,6 +29,8 @@ const found: string[] = [];
 async function check(page: Page, name: string) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (over > 0) found.push(`${name} is ${over}px too wide`);
+  const cut = await page.$$eval('.cols button, .cols li', (l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+  if (cut) found.push(`${name}: ${cut} month labels don’t fit`);
   await page.evaluate(axe);
   const bad = await page.evaluate(async () => (await (window as any).axe.run()).violations.map((v: any) => `${v.id}: ${v.nodes[0].target} ${v.nodes[0].any[0]?.message ?? ''}`));
   found.push(...bad.map((x: string) => `${name}: ${x}`));
@@ -39,6 +45,13 @@ for (const [width, dark] of [[1280, false], [390, true], [320, false], [768, tru
     await page.waitForSelector('form'); await check(page, 'sign in');
     await d.signIn('many@example.com'); await d.synced();
     for (const name of ['Home', 'Expenses', 'Budgets', 'Trends', 'Settings']) { await d.go(name); if (name === 'Settings') await d.sees('This device'); await wait(150); await check(page, name); }
+    for (const [path, says] of [['/ask', 'Questions to try'], ['/ask?q=Where+did+my+money+go%3F', 'you spent'], ['/ask?q=how+much+on+zomatto', 'Did you mean'], ['/ask?q=average+per+month', 'on average'], ['/bills', 'Coming up']] as const) {
+      await page.goto(s.url.replace('/api', '') + path);
+      if (path !== '/ask') await d.sees(says); else await page.waitForSelector('.asks');
+      await wait(150); await check(page, path);
+    }
+    await d.press('Add a bill'); await d.submit(); await wait(100); await check(page, 'add a bill');
+    await page.keyboard.press('Escape');
     await d.go('Home');
     await d.press('Add expense');
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLInputElement).labels?.[0]?.textContent), 'Amount in rupees', 'ready to type the amount');
@@ -56,7 +69,7 @@ test('5,000 expenses stay quick', async () => {
   await d.signIn('many@example.com'); await d.synced();
   await page.goto(base);
   const open = await page.evaluate(async () => { while (!document.querySelector('.rows')) await new Promise((r) => setTimeout(r, 5)); return performance.now(); });
-  await d.go('Expenses'); await d.fill('Period', 'all'); await d.sees('across 5000 expenses');
+  await d.go('Expenses'); await d.fill('Period', 'all'); await d.sees('across 5007 expenses');
   const t = performance.now();
   await d.fill('Search notes, categories or an exact amount', 'entry 4999'); await d.sees('across 1 expense');
   const search = performance.now() - t;

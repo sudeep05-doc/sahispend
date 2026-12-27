@@ -1,23 +1,30 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { byCategory, limitFor, pace, sum } from '../../../shared/budget.ts';
-import { monthOf, showMonth } from '../../../shared/dates.ts';
-import type { Expense } from '../../../shared/items.ts';
+import { daysInMonth, monthOf, showMonth } from '../../../shared/dates.ts';
+import { dueBy } from '../../../shared/insight/bills.ts';
+import { forecast, roughly } from '../../../shared/insight/forecast.ts';
 import { formatMoney } from '../../../shared/money.ts';
 import { DayStrip } from '../charts.tsx';
 import { useData } from '../data.tsx';
 import { useSession } from '../session.tsx';
 import { Meter, MonthPicker, useMonth } from '../ui.tsx';
+import { BillRow, useBills } from './Bills.tsx';
+import type { Editing } from './ExpenseSheet.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 import { Rows } from './Rows.tsx';
 
-export function HomeScreen({ edit }: { edit: (e: Expense | 'new') => void }) {
-  const { expenses, budgets, category, today } = useData();
+export function HomeScreen({ edit }: { edit: (e: Editing) => void }) {
+  const { expenses, budgets, bills, category, today } = useData();
   const { sync } = useSession();
   const [month, setMonth] = useMonth();
   const list = useMemo(() => expenses.filter((e) => monthOf(e.date) === month), [expenses, month]);
   const spent = sum(list);
-  const p = pace(spent, limitFor(budgets, month, null), month, today);
+  const { due, found } = useBills();
+  const coming = useMemo(() => dueBy(bills, expenses, today, `${monthOf(today)}-${daysInMonth(monthOf(today))}`), [bills, expenses, today]);
+  const p = pace(spent, limitFor(budgets, month, null), month, today, sum(coming.map((c) => c.bill)));
+  const ahead = useMemo(() => forecast(expenses, bills.filter((b) => !b.off), today), [expenses, bills, today]);
+  const soon = due.filter((b) => b.inDays <= 7).slice(0, 4);
   const top = [...byCategory(list)].slice(0, 5);
   const current = month === monthOf(today);
   const q = current ? '' : `?m=${month}`;
@@ -32,12 +39,20 @@ export function HomeScreen({ edit }: { edit: (e: Expense | 'new') => void }) {
             {!p ? `spent ${current ? 'so far' : `in ${showMonth(month)}`}` : p.left < 0 ? 'over your budget' : current ? 'left to spend' : 'left at the end of the month'}
           </p>
           {p ? (
-            <p className="sub">{current && p.left > 0 && <><b>{formatMoney(p.perDay)} a day</b> for {p.daysLeft} {p.daysLeft === 1 ? 'day' : 'days'}, including today. </>}Spent {formatMoney(spent)} of {formatMoney(p.limit)}.</p>
+            <p className="sub">{current && p.left > 0 && <><b>{formatMoney(p.perDay)} a day</b> for {p.daysLeft} {p.daysLeft === 1 ? 'day' : 'days'}, including today{p.reserved > 0 && <>, after keeping {formatMoney(p.reserved)} for bills</>}. </>}Spent {formatMoney(spent)} of {formatMoney(p.limit)}.</p>
           ) : <p className="sub"><Link to={`/budgets${q}`}>Set a monthly budget</Link> to see what’s left each day.</p>}
+          {current && ahead && <p className="sub">Heading for <Link to="/ask?q=How+much+will+I+spend+by+month+end%3F">about {formatMoney(roughly(ahead.likely))}</Link> by the end of the month.</p>}
         </div>
         <DayStrip expenses={list} month={month} today={today} />
       </section>
       <QuickAdd />
+      {current && (soon.length > 0 || found.length > 0) && (
+        <section className="soon">
+          <header><h2>Bills</h2>{due.length > 0 && <Link to="/bills">See all {due.length}</Link>}</header>
+          {soon.length > 0 && <ul className="bills">{soon.map((b) => <BillRow key={b.id} bill={b} edit={edit} />)}</ul>}
+          {found.length > 0 && <p className="hint">{found.length === 1 ? `${found[0]!.name} looks like a regular payment.` : `${found.length} payments look regular, like ${found[0]!.name}.`} <Link to="/bills">Get reminders</Link></p>}
+        </section>
+      )}
 
       {list.length === 0 ? (
         <div className="empty">

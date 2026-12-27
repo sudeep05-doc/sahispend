@@ -18,22 +18,22 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-interface Note { text: string; undo?: () => void }
-const Toasts = createContext<(text: string, undo?: () => void) => void>(null!);
+interface Note { text: string; act?: () => void; label: string }
+const Toasts = createContext<(text: string, act?: () => void, label?: string) => void>(null!);
 export const useToast = () => useContext(Toasts);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [note, setNote] = useState<Note | null>(null);
   const timer = useRef(0);
-  const show = useCallback((text: string, undo?: () => void) => {
+  const show = useCallback((text: string, act?: () => void, label = 'Undo') => {
     clearTimeout(timer.current);
-    setNote({ text, undo });
-    timer.current = window.setTimeout(() => setNote(null), undo ? 8000 : 4000);
+    setNote({ text, act, label });
+    timer.current = window.setTimeout(() => setNote(null), act ? 8000 : 4000);
   }, []);
   return (
     <Toasts value={show}>
       {children}
       <div className="toast-slot" role="status">
-        {note && <div className="toast"><span>{note.text}</span>{note.undo && <button onClick={() => { note.undo!(); setNote(null); }}>Undo</button>}</div>}
+        {note && <div className="toast"><span>{note.text}</span>{note.act && <button onClick={() => { setNote(null); note.act!(); }}>{note.label}</button>}</div>}
       </div>
     </Toasts>
   );

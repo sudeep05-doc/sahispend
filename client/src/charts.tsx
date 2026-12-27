@@ -55,26 +55,28 @@ export function DayStrip({ expenses, month, today }: { expenses: Expense[]; mont
   );
 }
 
-export function PaceChart({ now, last, month, before, limit }: { now: number[]; last: number[]; month: string; before: string; limit: number | null }) {
+export function PaceChart({ now, last, month, before, limit, ahead }: { ahead: { low: number; likely: number; high: number } | null; now: number[]; last: number[]; month: string; before: string; limit: number | null }) {
   const [ref, w] = useWidth();
   const [at, setAt] = useState<number | null>(null);
   const days = Math.max(daysInMonth(month), last.length);
   const H = 250, L = 52, R = 14, T = 12, B = 26;
-  const scale = ticks(Math.max(now.at(-1) ?? 0, last.at(-1) ?? 0, limit ?? 0));
+  const scale = ticks(Math.max(now.at(-1) ?? 0, last.at(-1) ?? 0, limit ?? 0, ahead?.high ?? 0));
   const max = scale.at(-1)!;
   const x = (i: number) => L + (i / (days - 1)) * (w - L - R);
   const y = (v: number) => H - B - (v / max) * (H - T - B);
   const line = (d: number[]) => d.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const end = daysInMonth(month) - 1, from = now.length - 1;
   const [name, lastName] = [showMonth(month), showMonth(before)];
   return (
     <div className="chart" ref={ref}>
-      <ul className="legend"><li className="a">{name}</li>{last.length > 0 && <li className="b">{lastName}</li>}{limit && <li className="c">Budget, {formatMoney(limit)}</li>}</ul>
+      <ul className="legend"><li className="a">{name}</li>{last.length > 0 && <li className="b">{lastName}</li>}{limit && <li className="c">Budget, {formatMoney(limit)}</li>}{ahead && from < end && <li className="d">Likely range</li>}</ul>
       <div className="plot" onPointerMove={(e) => { const i = Math.round(((e.clientX - e.currentTarget.getBoundingClientRect().left - L) / (w - L - R)) * (days - 1)); setAt(Math.max(0, Math.min(days - 1, i))); }} onPointerLeave={() => setAt(null)}>
         <svg width={w} height={H} role="img" aria-label={`Running total by day. ${name}: ${formatMoney(now.at(-1) ?? 0)}.${last.length ? ` ${lastName}: ${formatMoney(last.at(-1)!)}.` : ''}`}>
           {scale.map((v) => <g key={v}><line x1={L} x2={w - R} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 8} y={y(v) + 4} textAnchor="end">{v ? shortMoney(v) : '0'}</text></g>)}
           {[1, 8, 15, 22, 29].filter((d) => d <= days).map((d) => <text key={d} x={x(d - 1)} y={H - 6} textAnchor="middle">{d}</text>)}
           {limit && <line x1={L} x2={w - R} y1={y(limit)} y2={y(limit)} className="limit" />}
           {at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} className="cross" />}
+          {ahead && from >= 0 && from < end && <><path className="range" d={`M${x(from)} ${y(now[from]!)}L${x(end)} ${y(ahead.high)}L${x(end)} ${y(ahead.low)}Z`} /><path className="line ahead" d={`M${x(from)} ${y(now[from]!)}L${x(end)} ${y(ahead.likely)}`} /></>}
           <path d={line(last)} className="line last" /><path d={line(now)} className="line now" />
           {now.length > 0 && <circle cx={x(now.length - 1)} cy={y(now.at(-1)!)} r="5" className="dot" />}
           {at !== null && last[at] !== undefined && <circle cx={x(at)} cy={y(last[at])} r="4" className="dot last" />}

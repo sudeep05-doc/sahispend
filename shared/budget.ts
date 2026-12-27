@@ -15,13 +15,14 @@ export function byCategory(expenses: Expense[]): Map<string, number> {
   return new Map([...totals].sort((a, b) => b[1] - a[1]));
 }
 
-export interface Pace { limit: number; left: number; daysLeft: number; perDay: number }
-/** How much is left, and what that allows per day including today. Whole paise, rounded down. */
-export function pace(spent: number, limit: number | null, month: string, today: string): Pace | null {
+export interface Pace { limit: number; left: number; daysLeft: number; perDay: number; reserved: number }
+/** How much is left, and what that allows per day including today once `due` is kept aside for bills. Whole paise, rounded down. */
+export function pace(spent: number, limit: number | null, month: string, today: string, due = 0): Pace | null {
   if (limit === null) return null;
   const left = limit - spent;
   const daysLeft = monthOf(today) === month ? daysInMonth(month) - Number(today.slice(8)) + 1 : 0;
-  return { limit, left, daysLeft, perDay: daysLeft && left > 0 ? Math.floor(left / daysLeft) : 0 };
+  const reserved = daysLeft ? due : 0;
+  return { limit, left, daysLeft, perDay: daysLeft && left > reserved ? Math.floor((left - reserved) / daysLeft) : 0, reserved };
 }
 
 /** Running total for each day of the month, stopping at `until` */

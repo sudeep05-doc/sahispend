@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { limitFor, pace, sum } from '../../../shared/budget.ts';
-import { isDay, monthOf, showDay } from '../../../shared/dates.ts';
+import { daysInMonth, isDay, monthOf, showDay } from '../../../shared/dates.ts';
+import { dueBy } from '../../../shared/insight/bills.ts';
 import { METHODS, type Expense, type Method } from '../../../shared/items.ts';
 import { formatMoney, parseMoney, plainMoney } from '../../../shared/money.ts';
 import { useCapture, type Check } from '../capture.tsx';
@@ -26,7 +27,7 @@ function Crop({ photo }: { photo: NonNullable<Check['photo']> }) {
 
 export function CheckScreen() {
   const { list, skipped, notes, twins, edit, setCategory, fillRest, clear } = useCapture();
-  const { categories, today, expenses, budgets } = useData();
+  const { categories, category, today, expenses, budgets, bills } = useData();
   const store = useStore();
   const toast = useToast();
   const go = useNavigate();
@@ -39,7 +40,10 @@ export function CheckScreen() {
   const total = chosen.reduce((n, d) => n + (parseMoney(d.typed) ?? 0), 0);
   // What this month looks like once these are in, so the effect is visible before saying yes.
   const month = monthOf(today);
-  const after = chosen.length ? pace(sum(expenses.filter((e) => monthOf(e.date) === month)) + chosen.reduce((n, d) => n + (monthOf(d.date) === month ? (parseMoney(d.typed) ?? 0) : 0), 0), limitFor(budgets, month, null), month, today) : null;
+  // A bill that is being added now is no longer still to come.
+  const adding = chosen.map((d): Expense => ({ kind: 'expense', id: d.id, amount: parseMoney(d.typed) ?? 0, date: d.date, categoryId: d.categoryId ?? '', note: d.note, method: d.method, at: 0 }));
+  const reserved = sum(dueBy(bills, [...adding, ...expenses], today, `${month}-${daysInMonth(month)}`).map((b) => b.bill));
+  const after = chosen.length ? pace(sum(expenses.filter((e) => monthOf(e.date) === month)) + chosen.reduce((n, d) => n + (monthOf(d.date) === month ? (parseMoney(d.typed) ?? 0) : 0), 0), limitFor(budgets, month, null), month, today, reserved) : null;
   const noCategory = chosen.filter((d) => !d.categoryId).length;
 
   const add = async () => {
@@ -72,6 +76,7 @@ export function CheckScreen() {
           const gap = on && tried ? gaps(d) : { amount: false, category: false, date: false };
           const twin = twins.get(d.id);
           const name = d.note || 'this expense';
+          const maybe = on && !d.categoryId ? (d.maybe ?? []).filter((id) => categories.some((c) => c.id === id)) : [];
           return (
             <li key={d.id} id={`row-${d.id}`} className={on ? '' : 'off'}>
               <input type="checkbox" checked={on} aria-label={`Add ${name}`} onChange={(e) => edit(d.id, { tick: e.target.checked })} />
@@ -82,15 +87,16 @@ export function CheckScreen() {
               </select>
               <input className="day" type="date" aria-label={`Date for ${name}`} max={today} value={d.date} aria-invalid={gap.date || undefined} onChange={(e) => edit(d.id, { date: e.target.value })} />
               <select className="how" aria-label={`Payment for ${name}`} value={d.method} onChange={(e) => edit(d.id, { method: e.target.value as Method })}>{Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-              {(d.photo || d.hold || twin || d.doubts.length > 0 || d.maybeDate) && (
+              {(d.photo || d.hold || twin || d.doubts.length > 0 || d.maybeDate || maybe.length > 0) && (
                 <div className="why">
                   {d.photo && <Crop photo={d.photo} />}
                   {twin && <p>{twin.text}</p>}
                   {d.hold && <p>{d.hold}</p>}
                   {d.doubts.map((t) => <p key={t}>{t}</p>)}
-                  {(d.maybeAmounts?.length || d.maybeDate) && (
+                  {(d.maybeAmounts?.length || d.maybeDate || maybe.length > 0) && (
                     <div className="row">
                       {d.maybeAmounts?.map((a) => <button key={a} onClick={() => edit(d.id, { typed: plainMoney(a), maybeAmounts: d.maybeAmounts!.map((x) => (x === a ? (parseMoney(d.typed) ?? x) : x)) })}>Use {formatMoney(a)}</button>)}
+                      {maybe.map((id) => <button key={id} aria-label={`Put ${name} in ${category(id).name}`} onClick={() => setCategory(d.id, id)}>{category(id).name}?</button>)}
                       {d.maybeDate && <button onClick={() => edit(d.id, { date: d.maybeDate!, maybeDate: undefined })}>Also {showDay(d.maybeDate, { day: 'numeric', month: 'short' })}?</button>}
                     </div>
                   )}

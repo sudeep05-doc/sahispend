@@ -1,17 +1,19 @@
 import { useMemo } from 'react';
 import { byCategory, limitFor, runningTotal, sum } from '../../../shared/budget.ts';
 import { addMonths, daysInMonth, monthOf, showMonth } from '../../../shared/dates.ts';
+import { forecast, roughly } from '../../../shared/insight/forecast.ts';
 import { formatMoney } from '../../../shared/money.ts';
 import { MonthColumns, PaceChart } from '../charts.tsx';
 import { useData } from '../data.tsx';
 import { MonthPicker, useMonth } from '../ui.tsx';
 
 export function TrendsScreen() {
-  const { expenses, budgets, category, today } = useData();
+  const { expenses, budgets, bills, category, today } = useData();
   const [month, setMonth] = useMonth();
   const before = addMonths(month, -1);
   const current = month === monthOf(today);
   const months = useMemo(() => Map.groupBy(expenses, (e) => monthOf(e.date)), [expenses]);
+  const ahead = useMemo(() => (current ? forecast(expenses, bills.filter((b) => !b.off), today) : null), [current, expenses, bills, today]);
   const now = months.get(month) ?? [];
   const last = months.get(before) ?? [];
   // Part of a month is only ever compared with the same part of the one before.
@@ -34,7 +36,8 @@ export function TrendsScreen() {
         <>
           <section className="panel">
             <h2>{last.length === 0 ? `${formatMoney(a)} spent in ${showMonth(month)}` : a === b ? `The same as ${against}` : `${formatMoney(Math.abs(a - b))} ${a > b ? 'more' : 'less'} than ${against}`}</h2>
-            <PaceChart now={runningTotal(now, month, today)} last={last.length ? runningTotal(last, before, today) : []} month={month} before={before} limit={limitFor(budgets, month, null)} />
+            {ahead && <p className="hint">Heading for about {formatMoney(roughly(ahead.likely))} by the end of the month, most likely between {formatMoney(Math.max(ahead.spent, roughly(ahead.low)))} and {formatMoney(roughly(ahead.high))}. This goes by your last {ahead.basis} days{ahead.due.length > 0 && ` and ${ahead.due.length === 1 ? 'a bill' : `${ahead.due.length} bills`} still due`}.</p>}
+            <PaceChart ahead={ahead} now={runningTotal(now, month, today)} last={last.length ? runningTotal(last, before, today) : []} month={month} before={before} limit={limitFor(budgets, month, null)} />
           </section>
           <section className="panel">
             <h2>Six months</h2>

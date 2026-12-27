@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { showDay, showMonth } from '../../../shared/dates.ts';
+import { showRhythm } from '../../../shared/insight/bills.ts';
 import { METHODS, type Item } from '../../../shared/items.ts';
 import { formatMoney } from '../../../shared/money.ts';
 import { useData } from '../data.tsx';
@@ -14,6 +15,7 @@ export function ReviewScreen() {
     if (deleted) return [['', 'Deleted']];
     if (i.kind === 'category') return [['Name', `${i.icon} ${i.name}`]];
     if (i.kind === 'budget') return [['Budget', i.amount ? `${formatMoney(i.amount)} a month` : 'Removed'], ['For', i.categoryId ? category(i.categoryId).name : 'Whole month'], ['From', showMonth(i.from)]];
+    if (i.kind === 'bill') return [['Bill', i.name], ['Amount', `${i.varies ? 'About ' : ''}${formatMoney(i.amount)}`], ['Repeats', showRhythm(i)], ['Counted from', showDay(i.start, { day: 'numeric', month: 'short', year: 'numeric' })], ['Category', category(i.categoryId).name], ['Paid with', METHODS[i.method]], ['Reminders', i.off ? 'Off' : 'On']];
     return [['Amount', formatMoney(i.amount)], ['Note', i.note || 'None'], ['Category', category(i.categoryId).name], ['Date', showDay(i.date, { day: 'numeric', month: 'short', year: 'numeric' })], ['Paid with', METHODS[i.method]]];
   };
   const Version = ({ name, own, other, pick }: { name: string; own: [string, string][]; other: [string, string][]; pick: () => void }) => (

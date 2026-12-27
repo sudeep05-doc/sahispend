@@ -3,7 +3,6 @@ import { looksLikeBank, readMessages } from '../../shared/capture/bank.ts';
 import type { Draft, Reading, Skipped } from '../../shared/capture/draft.ts';
 import { findTwins, type Twin } from '../../shared/capture/match.ts';
 import { readSentence } from '../../shared/capture/sentence.ts';
-import { categoryGuesser } from '../../shared/capture/words.ts';
 import { plainMoney } from '../../shared/money.ts';
 import { useData } from './data.tsx';
 import { readFile, Unreadable, type AskPassword, type FileReading } from './read.ts';
@@ -15,6 +14,8 @@ export interface Check extends Draft {
   /** The person's own choice; until they make one, the app decides */
   tick?: boolean;
   fromText?: boolean;
+  /** Likely categories, when it isn't sure enough to fill one in */
+  maybe?: string[];
   photo?: { url: string; box?: { x0: number; y0: number; x1: number; y1: number } };
 }
 interface Capture {
@@ -35,14 +36,13 @@ export const useCapture = () => useContext(Context);
 
 /** Drafts live only in memory. They are never stored or synced until the person adds them. */
 export function CaptureProvider({ children }: { children: ReactNode }) {
-  const { expenses, categories, today } = useData();
+  const { expenses, guess, today } = useData();
   const [state, setState] = useState<{ list: Check[]; skipped: Skipped[]; notes: Capture['notes'] }>({ list: [], skipped: [], notes: [] });
   const [busy, setBusy] = useState<string | null>(null);
   const [lock, setLock] = useState<{ wrong: boolean; name: string; done: (p: string | null) => void } | null>(null);
-  const guess = useMemo(() => categoryGuesser(categories, expenses), [categories, expenses]);
 
   const take = useCallback((r: Reading, extra: Partial<Check> = {}, notes: Capture['notes'] = []) => {
-    const list = r.drafts.map((d): Check => ({ ...d, categoryId: d.categoryId ?? guess(d.note), typed: d.amount === null ? '' : plainMoney(d.amount), ...extra }));
+    const list = r.drafts.map((d): Check => { const g = d.categoryId ? { id: d.categoryId, maybe: [] } : guess(d.note, d.amount); return { ...d, categoryId: g.id, maybe: g.maybe, typed: d.amount === null ? '' : plainMoney(d.amount), ...extra }; });
     setState((s) => ({ list: [...s.list, ...list], skipped: [...s.skipped, ...r.skipped], notes: [...s.notes, ...notes] }));
   }, [guess]);
 

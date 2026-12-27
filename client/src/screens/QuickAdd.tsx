@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { isQuestion } from '../../../shared/insight/ask.ts';
 import { useCapture } from '../capture.tsx';
 import { Icon } from '../ui.tsx';
 
@@ -13,6 +14,7 @@ export function QuickAdd() {
 
   const send = (value: string) => {
     if (!value.trim()) return;
+    if (isQuestion(value)) return void go(`/ask?q=${encodeURIComponent(value.trim())}`);
     const problem = readText(value);
     if (problem) return setError(problem);
     setText('');
@@ -42,18 +44,19 @@ export function QuickAdd() {
   return (
     <section className="quick" aria-label="Quick add" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void files(e.dataTransfer.files); }}>
       <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
-        <label htmlFor="quick">Type what you spent, or paste bank messages</label>
+        <label htmlFor="quick">Type an expense, paste bank messages or ask a question</label>
         <div>
           <textarea id="quick" rows={1} placeholder="chai 40, auto 120 yesterday" autoComplete="off" value={text} aria-invalid={error ? true : undefined} aria-describedby={error ? 'quick-e' : undefined}
             onChange={(e) => { setText(e.target.value); setError(''); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
             onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void files(e.clipboardData.files); } }} />
-          <button className="primary" disabled={!text.trim()}>Read</button>
+          <button className="primary" disabled={!text.trim()}>{isQuestion(text) ? 'Ask' : 'Read'}</button>
         </div>
         {error && <p id="quick-e" className="error" role="alert">{error}</p>}
       </form>
       <input ref={picker} type="file" hidden multiple accept="image/*,.pdf,.csv,.txt,.xls,.xlsx" onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void files(list); }} />
       <button className="pick" onClick={() => picker.current!.click()} disabled={busy !== null}><Icon name="receipt" /><span role="status">{busy ?? 'Receipt photo or bank statement'}</span></button>
+      <p className="tryask"><Link to="/ask">Ask</Link> things like “Where did my money go?”</p>
     </section>
   );
 }

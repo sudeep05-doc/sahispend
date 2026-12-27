@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { byCategory, limitFor, sum } from '../../../shared/budget.ts';
 import { monthOf, showMonth } from '../../../shared/dates.ts';
+import { headingOver, roughly } from '../../../shared/insight/forecast.ts';
 import { budgetId } from '../../../shared/items.ts';
 import { formatMoney, parseMoney, plainMoney } from '../../../shared/money.ts';
 import { useData } from '../data.tsx';
@@ -36,7 +38,7 @@ function BudgetSheet({ id, name, month, limit, onClose }: { id: string | null; n
 }
 
 export function BudgetsScreen() {
-  const { expenses, budgets, categories, today } = useData();
+  const { expenses, budgets, bills, categories, today } = useData();
   const [month, setMonth] = useMonth();
   const [open, setOpen] = useState<{ id: string | null; name: string } | null>(null);
   const list = useMemo(() => expenses.filter((e) => monthOf(e.date) === month), [expenses, month]);
@@ -46,6 +48,7 @@ export function BudgetsScreen() {
   const rows = categories.map((c) => ({ ...c, spent: spent.get(c.id) ?? 0, limit: limitFor(budgets, month, c.id) }));
   const set = rows.filter((r) => r.limit).sort((a, b) => b.spent / b.limit! - a.spent / a.limit!);
   const unset = rows.filter((r) => !r.limit).sort((a, b) => b.spent - a.spent);
+  const over = useMemo(() => new Map(month === monthOf(today) ? headingOver(expenses, bills.filter((b) => !b.off), today, set.map((r) => ({ id: r.id, limit: r.limit! }))).map((h) => [h.id, h.likely]) : []), [expenses, bills, budgets, categories, month, today]);
   const planned = set.reduce((n, r) => n + r.limit!, 0);
   const state = (s: number, l: number) => (s > l ? <span className="bad">{formatMoney(s - l)} over</span> : <span>{formatMoney(l - s)} left</span>);
 
@@ -57,13 +60,14 @@ export function BudgetsScreen() {
         {limit ? <><p className="big">{formatMoney(total)} <small>of {formatMoney(limit)}</small></p><Meter value={total} max={limit} label="Monthly budget used" /><p className="hint">{state(total, limit)}{planned > limit && <>. Your category budgets add up to {formatMoney(planned)}, more than the month allows</>}.</p></>
           : <p className="hint">{formatMoney(total)} spent. Set a limit for everything together, and Home shows what’s left each day.</p>}
       </section>
+      <Link className="panel to" to="/bills"><b>Bills</b><span className="soft">{bills.some((b) => !b.off) ? `${bills.filter((b) => !b.off).length} with reminders` : 'Rent, recharges and subscriptions'}</span></Link>
       {set.length > 0 && (
         <section className="panel">
           <h2>By category</h2>
           <ul className="budget-rows">{set.map((r) => (
             <li key={r.id}><button onClick={() => setOpen(r)}>
               <p><span><i aria-hidden="true">{r.icon}</i>{r.name}</span><b>{formatMoney(r.spent)} <small>of {formatMoney(r.limit!)}</small></b></p>
-              <Meter value={r.spent} max={r.limit!} label={`${r.name} budget used`} /><small>{state(r.spent, r.limit!)}</small><span className="sr">Change this budget</span>
+              <Meter value={r.spent} max={r.limit!} label={`${r.name} budget used`} /><small>{state(r.spent, r.limit!)}{over.has(r.id) && <span className="bad">, heading for about {formatMoney(roughly(over.get(r.id)!))}</span>}</small><span className="sr">Change this budget</span>
             </button></li>
           ))}</ul>
         </section>
