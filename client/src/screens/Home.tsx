@@ -6,11 +6,14 @@ import type { Expense } from '../../../shared/items.ts';
 import { formatMoney } from '../../../shared/money.ts';
 import { DayStrip } from '../charts.tsx';
 import { useData } from '../data.tsx';
+import { useSession } from '../session.tsx';
 import { Meter, MonthPicker, useMonth } from '../ui.tsx';
+import { QuickAdd } from './QuickAdd.tsx';
 import { Rows } from './Rows.tsx';
 
 export function HomeScreen({ edit }: { edit: (e: Expense | 'new') => void }) {
   const { expenses, budgets, category, today } = useData();
+  const { sync } = useSession();
   const [month, setMonth] = useMonth();
   const list = useMemo(() => expenses.filter((e) => monthOf(e.date) === month), [expenses, month]);
   const spent = sum(list);
@@ -34,11 +37,12 @@ export function HomeScreen({ edit }: { edit: (e: Expense | 'new') => void }) {
         </div>
         <DayStrip expenses={list} month={month} today={today} />
       </section>
+      <QuickAdd />
 
       {list.length === 0 ? (
         <div className="empty">
-          <h2>{expenses.length ? `Nothing recorded in ${showMonth(month)}` : 'Add your first expense'}</h2>
-          <p>It’s saved on this device straight away, even without a connection.</p>
+          <h2>{expenses.length ? `Nothing recorded in ${showMonth(month)}` : sync.at ? 'Add your first expense' : 'Looking for your expenses'}</h2>
+          <p>{expenses.length || sync.at ? 'It’s saved on this device straight away, even without a connection.' : 'If you’ve used Kharcha before, they’ll appear here once the server answers, which can take a minute. You can add new ones now.'}</p>
           <button className="primary" onClick={() => edit('new')}>Add expense</button>
         </div>
       ) : (

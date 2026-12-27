@@ -33,7 +33,7 @@ export function ExpenseSheet({ expense, onClose }: { expense: Expense | null; on
   const save = run(async () => {
     setTried(true);
     if (!paise || !categoryId || !goodDate) return;
-    const next: Expense = { kind: 'expense', id: expense?.id ?? crypto.randomUUID(), amount: paise, date, categoryId, note: note.trim(), method, at: expense?.at ?? Date.now() };
+    const next: Expense = { kind: 'expense', id: expense?.id ?? crypto.randomUUID(), amount: paise, date, categoryId, note: note.trim(), method, at: expense?.at ?? Date.now(), ...(expense?.ref && { ref: expense.ref }) };
     await change(store, [next]);
     toast(`${formatMoney(paise)} ${expense ? 'updated' : 'added'}`);
     onClose();

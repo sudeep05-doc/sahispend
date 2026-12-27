@@ -7,7 +7,7 @@ const paise = z.number().int('Amounts are whole paise.').max(MAX_AMOUNT);
 const day = z.string().refine((d) => isDay(d) && d >= '2000-01-01' && d <= addDays(new Date().toISOString().slice(0, 10), 1), 'That date is in the future or too far back.');
 
 export const itemSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('expense'), id, amount: paise.positive(), date: day, categoryId: id, note: z.string().max(300), method: z.enum(['upi', 'card', 'cash', 'bank', 'other']), at: z.number().int().min(0) }),
+  z.strictObject({ kind: z.literal('expense'), id, amount: paise.positive(), date: day, categoryId: id, note: z.string().max(300), method: z.enum(['upi', 'card', 'cash', 'bank', 'other']), at: z.number().int().min(0), ref: z.string().regex(/^[\w:.-]{1,40}$/).optional() }),
   z.strictObject({ kind: z.literal('category'), id, name: z.string().trim().min(1).max(40), icon: z.string().min(1).max(16) }),
   z.strictObject({ kind: z.literal('budget'), id, amount: paise.min(0), categoryId: id.nullable(), from: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/) }),
 ]);

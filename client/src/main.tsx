@@ -3,9 +3,11 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import type { Expense } from '../../shared/items.ts';
+import { CaptureProvider, useCapture } from './capture.tsx';
 import { DataProvider, useData } from './data.tsx';
 import { AuthScreen } from './screens/Auth.tsx';
 import { BudgetsScreen } from './screens/Budgets.tsx';
+import { CheckScreen } from './screens/Check.tsx';
 import { ExpenseSheet } from './screens/ExpenseSheet.tsx';
 import { ExpensesScreen } from './screens/Expenses.tsx';
 import { HomeScreen } from './screens/Home.tsx';
@@ -40,9 +42,10 @@ function Shell() {
   const [params, setParams] = useSearchParams();
   const { pathname } = useLocation();
   const { pending } = useData();
+  const { list: drafts } = useCapture();
   const review = [...pending.values()].filter((p) => p.state !== 'waiting').length;
   useEffect(() => { if (params.has('add')) { setEditing('new'); setParams((p) => { p.delete('add'); return p; }, { replace: true }); } }, [params, setParams]);
-  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? 'Review'} · Kharcha`; }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? (pathname === '/check' ? 'Check' : 'Review')} · Kharcha`; }, [pathname]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest('input, select, textarea, dialog')) { e.preventDefault(); setEditing('new'); }
@@ -52,7 +55,7 @@ function Shell() {
   }, []);
 
   return (
-    <div className={`shell${pathname === '/settings' || pathname === '/review' ? ' quiet' : ''}`}>
+    <div className={`shell${pathname === '/settings' || pathname === '/review' || pathname === '/check' ? ' quiet' : ''}`}>
       <a className="skip" href="#main">Skip to content</a>
       <aside>
         <Link to="/" className="brand"><b aria-hidden="true">₹</b>Kharcha</Link>
@@ -62,12 +65,14 @@ function Shell() {
       </aside>
       <main id="main" tabIndex={-1}>
         {review > 0 && pathname !== '/review' && <Link to="/review" className="alert"><b>{review} {review === 1 ? 'change needs' : 'changes need'} your decision</b><span>Review</span></Link>}
+        {drafts.length > 0 && pathname !== '/check' && <Link to="/check" className="alert wait"><b>{drafts.length} waiting for you to check</b><span>Check</span></Link>}
         <Routes>
           <Route path="/" element={<HomeScreen edit={setEditing} />} />
           <Route path="/expenses" element={<ExpensesScreen edit={setEditing} />} />
           <Route path="/budgets" element={<BudgetsScreen />} />
           <Route path="/trends" element={<TrendsScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
+          <Route path="/check" element={<CheckScreen />} />
           <Route path="/review" element={<ReviewScreen />} />
           <Route path="*" element={<div className="empty"><h1>That page isn’t here</h1><Link to="/">Go to Home</Link></div>} />
         </Routes>
@@ -96,7 +101,7 @@ function UpdateNotice() {
 function App() {
   const { me, locked } = useSession();
   if (!me || locked) return <AuthScreen />;
-  return <DataProvider key={me.id} loading={<div className="splash" role="status">Opening your expenses…</div>}><Shell /></DataProvider>;
+  return <DataProvider key={me.id} loading={<div className="splash" role="status">Opening your expenses…</div>}><CaptureProvider><Shell /></CaptureProvider></DataProvider>;
 }
 
 createRoot(document.getElementById('root')!).render(

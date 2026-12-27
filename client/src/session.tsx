@@ -104,6 +104,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const forget = useCallback(async () => {
     localStorage.removeItem(ME);
     localStorage.removeItem(LOCKED);
+    await globalThis.caches?.delete('shared-inbox');
     await store?.delete({ disableAutoOpen: true });
     setLocked(false);
     setMe(null);

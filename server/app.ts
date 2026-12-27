@@ -18,7 +18,7 @@ export function createApp(db: Db, config: Config, options: { limits?: boolean; d
   const sessions = createSessions(db, config);
   const guard = createGuard();
   app.set('trust proxy', config.production ? 1 : false);
-  app.use(helmet({ contentSecurityPolicy: { directives: { 'style-src': ["'self'", "'unsafe-inline'"], 'upgrade-insecure-requests': config.production ? [] : null } } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'script-src': ["'self'", "'wasm-unsafe-eval'"], 'img-src': ["'self'", 'data:', 'blob:'], 'style-src': ["'self'", "'unsafe-inline'"], 'upgrade-insecure-requests': config.production ? [] : null } } }));
 
   const limit = (count: number, minutes: number) =>
     options.limits === false ? (_: Request, __: Response, next: NextFunction) => next()
@@ -167,7 +167,7 @@ export function createApp(db: Db, config: Config, options: { limits?: boolean; d
   if (existsSync(dist)) {
     app.use(express.static(dist, {
       index: false,
-      setHeaders: (res, path) => res.setHeader('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache'),
+      setHeaders: (res, path) => res.setHeader('cache-control', /[\\/](?:assets|ocr)[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache'),
     }));
     app.use((_req, res) => res.set('cache-control', 'no-cache').sendFile(resolve(dist, 'index.html')));
   }

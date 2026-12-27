@@ -15,6 +15,8 @@ export interface Expense {
   method: Method;
   /** When it was written down, to keep a day's expenses in order */
   at: number;
+  /** Bank reference or statement row, when it came from one. Stops the same payment being added twice. */
+  ref?: string;
 }
 export interface Category { kind: 'category'; id: string; name: string; icon: string }
 /** A monthly limit that applies from one month until a later budget replaces it. An amount of 0 ends it. */
