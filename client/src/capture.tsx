@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { byDigits, endsOf } from '../../shared/accounts.ts';
 import { looksLikeBank, readMessages } from '../../shared/capture/bank.ts';
 import type { Draft, Reading, Skipped } from '../../shared/capture/draft.ts';
-import { findTwins, type Twin } from '../../shared/capture/match.ts';
+import { findMoveTwins, findTwins, type Twin } from '../../shared/capture/match.ts';
+import { readMove } from '../../shared/capture/move.ts';
 import { readSentence } from '../../shared/capture/sentence.ts';
 import { plainMoney } from '../../shared/money.ts';
 import { useData } from './data.tsx';
@@ -16,6 +18,8 @@ export interface Check extends Draft {
   fromText?: boolean;
   /** Likely categories, when it isn't sure enough to fill one in */
   maybe?: string[];
+  /** The account you picked for it, or null for none. Until then the app decides */
+  accountId?: string | null;
   photo?: { url: string; box?: { x0: number; y0: number; x1: number; y1: number } };
 }
 interface Capture {
@@ -26,6 +30,12 @@ interface Capture {
   busy: string | null;
   readText: (text: string) => string | null;
   readFiles: (files: Iterable<File>) => Promise<boolean>;
+  /** The account an expense will come out of. Null when it won't change a balance */
+  accountOf: (d: Check) => string | null;
+  /** Both ends of money that moved */
+  ends: (d: Check) => { from?: string | null; to?: string | null };
+  /** Puts every expense without an account in one */
+  fillAccount: (accountId: string) => void;
   edit: (id: string, change: Partial<Check>) => void;
   setCategory: (id: string, categoryId: string) => void;
   fillRest: (categoryId: string) => void;
@@ -36,23 +46,34 @@ export const useCapture = () => useContext(Context);
 
 /** Drafts live only in memory. They are never stored or synced until the person adds them. */
 export function CaptureProvider({ children }: { children: ReactNode }) {
-  const { expenses, guess, today } = useData();
+  const { expenses, guess, today, accounts, transfers, usual } = useData();
   const [state, setState] = useState<{ list: Check[]; skipped: Skipped[]; notes: Capture['notes'] }>({ list: [], skipped: [], notes: [] });
   const [busy, setBusy] = useState<string | null>(null);
   const [lock, setLock] = useState<{ wrong: boolean; name: string; done: (p: string | null) => void } | null>(null);
 
   const take = useCallback((r: Reading, extra: Partial<Check> = {}, notes: Capture['notes'] = []) => {
-    const list = r.drafts.map((d): Check => { const g = d.categoryId ? { id: d.categoryId, maybe: [] } : guess(d.note, d.amount); return { ...d, categoryId: g.id, maybe: g.maybe, typed: d.amount === null ? '' : plainMoney(d.amount), ...extra }; });
-    setState((s) => ({ list: [...s.list, ...list], skipped: [...s.skipped, ...r.skipped], notes: [...s.notes, ...notes] }));
-  }, [guess]);
+    // Without accounts, money that only moved stays out, with the reason. With them, it can be recorded.
+    const track = accounts.length > 0;
+    const moves = track ? r.skipped.flatMap((s) => (s.move ? [s.move] : [])) : [];
+    const skipped = track ? r.skipped.filter((s) => !s.move) : r.skipped;
+    const list = [...r.drafts, ...moves].map((d): Check => {
+      const own = byDigits(accounts, d.tails);
+      if (track && !d.move && own.length > 1) d = { ...d, move: 'between' };
+      if (track && d.move) return { ...d, hold: undefined, typed: d.amount === null ? '' : plainMoney(d.amount), ...extra };
+      if (d.move) d = { ...d, move: undefined };
+      const g = d.categoryId ? { id: d.categoryId, maybe: [] } : guess(d.note, d.amount); return { ...d, categoryId: g.id, maybe: g.maybe, typed: d.amount === null ? '' : plainMoney(d.amount), ...extra }; });
+    setState((s) => ({ list: [...s.list, ...list], skipped: [...s.skipped, ...skipped], notes: [...s.notes, ...notes] }));
+  }, [guess, accounts]);
 
   const readText = useCallback((text: string): string | null => {
     const bank = looksLikeBank(text);
+    const move = bank ? null : readMove(text, accounts, today);
+    if (move) { take({ drafts: [move], skipped: [] }, { fromText: true }); return null; }
     const r = bank ? readMessages(text, today) : readSentence(text, today, expenses.find((e) => !e.ref)?.method);
     if (!r.drafts.length && !bank) return 'Add an amount, like “chai 40”.';
     take(r, bank ? {} : { fromText: true });
     return null;
-  }, [today, expenses, take]);
+  }, [today, expenses, accounts, take]);
 
   const readFiles = useCallback(async (files: Iterable<File>): Promise<boolean> => {
     let any = false;
@@ -89,9 +110,12 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     return { ...s, list: s.list.map((d) => (d.id === id || (note && !d.categoryId && d.note.toLowerCase() === note) ? { ...d, categoryId: categoryId || null } : d)) };
   }), []);
   const fillRest = useCallback((categoryId: string) => setState((s) => ({ ...s, list: s.list.map((d) => (d.categoryId ? d : { ...d, categoryId })) })), []);
+  const accountOf = useCallback((d: Check) => (d.accountId !== undefined ? d.accountId : (byDigits(accounts, d.tails)[0]?.id ?? usual(d.method, d.note) ?? null)), [accounts, usual]);
+  const ends = useCallback((d: Check) => { const e = endsOf(d.move!, d.tails, accounts, usual); return { from: d.from !== undefined ? d.from : e.from, to: d.to !== undefined ? d.to : e.to }; }, [accounts, usual]);
+  const fillAccount = useCallback((accountId: string) => setState((s) => ({ ...s, list: s.list.map((d) => (d.move || accountOf(d) ? d : { ...d, accountId })) })), [accountOf]);
   const clear = useCallback(() => setState((s) => { for (const d of s.list) if (d.photo) URL.revokeObjectURL(d.photo.url); return { list: [], skipped: [], notes: [] }; }), []);
-  const twins = useMemo(() => new Map([...findTwins(state.list.filter((d) => !d.fromText), expenses, false), ...findTwins(state.list.filter((d) => d.fromText), expenses, true)]), [state.list, expenses]);
-  const value = useMemo(() => ({ ...state, twins, busy, readText, readFiles, edit, setCategory, fillRest, clear }), [state, twins, busy, readText, readFiles, edit, setCategory, fillRest, clear]);
+  const twins = useMemo(() => new Map([...findTwins(state.list.filter((d) => !d.move && !d.fromText), expenses, false), ...findTwins(state.list.filter((d) => !d.move && d.fromText), expenses, true), ...findMoveTwins(state.list.filter((d) => d.move), transfers)]), [state.list, expenses, transfers]);
+  const value = useMemo(() => ({ ...state, twins, busy, readText, readFiles, accountOf, ends, fillAccount, edit, setCategory, fillRest, clear }), [state, twins, busy, readText, readFiles, accountOf, ends, fillAccount, edit, setCategory, fillRest, clear]);
   return <Context value={value}>{children}{lock && <PasswordAsk key={String(lock.wrong)} {...lock} />}</Context>;
 }
 

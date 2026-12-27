@@ -45,6 +45,7 @@ function LiveBox() {
 
 const PARTS = [
   { shot: 'home', title: 'What’s left, for each day', text: 'It takes what you’ve spent and the bills still to come, then shows what you can spend a day. Rings show which budgets are filling up.', alt: 'The Home screen: money left this month, with a ring for each budget' },
+  { shot: 'accounts', title: 'What’s in the bank, and in your purse', text: 'Add your bank, cash, wallets and cards once. Spending, withdrawals and card bills then change each balance for you. It never connects to your bank.', alt: 'The Accounts screen: a savings account, cash and a credit card, with the money left after paying the card' },
   { shot: 'ask', title: 'Ask where it went', text: 'Ask in English, Hindi or a mix. The answer is added up from your own expenses and shows what it counted.', alt: 'A question about food spending, answered with the difference from last month' },
   { shot: 'bills', title: 'Bills, before they’re due', text: 'It spots rent, recharges and subscriptions in your spending, and reminds you of the ones you choose.', alt: 'The Bills screen, offering reminders for regular payments it found' },
 ];

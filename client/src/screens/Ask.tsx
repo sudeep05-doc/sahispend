@@ -9,7 +9,7 @@ import { Rows } from './Rows.tsx';
 const START = ['Where did my money go?', 'How much did I spend on food this month?', 'How much more than last month?', 'What was my biggest expense?', 'How much will I spend by month end?', 'Which bills are coming up?'];
 
 export function AskScreen({ edit }: { edit: (e: Editing) => void }) {
-  const { expenses, categories, budgets, bills, today } = useData();
+  const { expenses, categories, budgets, bills, accounts, transfers, today } = useData();
   const [params, setParams] = useSearchParams();
   const asked = params.get('q') ?? '';
   const [text, setText] = useState('');
@@ -18,7 +18,7 @@ export function AskScreen({ edit }: { edit: (e: Editing) => void }) {
   const [all, setAll] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const before = thread.at(-1)?.q === asked ? thread.at(-1)!.before : undefined;
-  const a = useMemo(() => (asked ? ask(asked, { expenses, categories, budgets, bills, today }, before) : null), [asked, before, expenses, categories, budgets, bills, today]);
+  const a = useMemo(() => (asked ? ask(asked, { expenses, categories, budgets, bills, accounts, transfers, today }, before) : null), [asked, before, expenses, categories, budgets, bills, accounts, transfers, today]);
 
   useEffect(() => { setAll(false); }, [asked]);
   const send = (q: string) => {
@@ -57,7 +57,7 @@ export function AskScreen({ edit }: { edit: (e: Editing) => void }) {
         </section>
       ) : <p className="hint">Answers are added up on this device from what you’ve recorded. Nothing you ask is sent anywhere.</p>}
       <section className="asks" aria-label="Questions to try">
-        {(a ? a.next : START).map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}
+        {(a ? a.next : accounts.length ? ['How much is in my accounts?', ...START] : START).map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}
       </section>
       {earlier.length > 0 && <section className="asks"><h2>Asked before</h2>{earlier.map((t) => <button key={t.q} onClick={() => { setThread((l) => [...l.filter((x) => x !== t), t]); setParams({ q: t.q }); }}>{t.q}</button>)}</section>}
     </>

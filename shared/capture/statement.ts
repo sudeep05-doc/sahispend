@@ -224,16 +224,17 @@ export function readStatement(rows: Row[], today: string, expected = 0): Stateme
     if (spent === null) { spent = true; if (directionless && !/\b(?:card|visa|emi)\b/i.test(r.desc)) doubts.push('The file doesn’t say if this is money in or out.'); }
     const paise = r.debit ?? r.credit ?? r.amount!;
     const text = r.desc.replace(/\s+/g, ' ').trim();
-    if (!spent) { out.skipped.push({ text: `${r.date} ${text} ${formatMoney(paise)}`, reason: 'Money you received' }); return; }
     const utr = /(?<!\d)(\d{12})(?!\d)/.exec(`${text} ${/upi|imps/i.test(text) ? r.ref.replace(/^0+(?=\d{12}$)/, '') : ''}`)?.[1];
-    const key = `${r.date}|${paise}|${text.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    const key = `${spent ? '' : 'in|'}${r.date}|${paise}|${text.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
     const nth = (seen.get(key) ?? 0) + 1;
     seen.set(key, nth);
     if (parseMoney(String(paise / 100)) === null) doubts.push('This amount is outside what the app accepts.');
     let date = r.date;
     if (date > today) { date = today; doubts.push(`The file says ${r.date}, which hasn’t happened yet.`); }
+    const ref = utr && !/^0+$/.test(utr) ? utr : mark(`${key}|${nth}`);
+    if (!spent) { out.skipped.push({ text: `${r.date} ${text} ${formatMoney(paise)}`, reason: 'Money you received', move: newDraft({ amount: paise, date, note: noteFrom(text), method: method(text), ref, doubts, move: /\bpayment\b.*\b(?:received|thank)|\bbbps\b|^payment\b/i.test(text) ? 'card' : 'in' }) }); return; }
     const hold = holdFor(text);
-    out.drafts.push(newDraft({ amount: paise, date, note: noteFrom(text), method: method(text), ref: utr && !/^0+$/.test(utr) ? utr : mark(`${key}|${nth}`), doubts, ...(hold && { hold }) }));
+    out.drafts.push(newDraft({ amount: paise, date, note: noteFrom(text), method: method(text), ref, doubts, ...(hold && { hold, move: /^cash/i.test(hold) ? 'cash' as const : /card/i.test(hold) ? 'card' as const : 'out' as const }) }));
   });
   out.missed = Math.max(0, expected - out.rows);
   // Newest first on screen, like the rest of the app

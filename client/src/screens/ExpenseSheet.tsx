@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
+import { balances, counts, PAYS } from '../../../shared/accounts.ts';
 import { addDays, isDay } from '../../../shared/dates.ts';
 import { sameName } from '../../../shared/insight/learn.ts';
-import { METHODS, type Expense, type Method } from '../../../shared/items.ts';
+import { METHODS, type Expense, type Method, type Transfer } from '../../../shared/items.ts';
 import { formatMoney, parseMoney, plainMoney } from '../../../shared/money.ts';
 import { CategoryIcon } from '../category.tsx';
 import { useData } from '../data.tsx';
@@ -10,12 +11,14 @@ import { change } from '../store.ts';
 import { Field, Sheet, useToast, useWork } from '../ui.tsx';
 
 /** An expense to change, a new one, or a new one with some of it filled in */
-export type Editing = Expense | 'new' | { start: Partial<Expense> };
+type Spending = Expense | 'new' | { start: Partial<Expense> };
+/** The same, or money moving without being spent */
+export type Editing = Spending | { move: Partial<Transfer> };
 
-export function ExpenseSheet({ editing, onClose }: { editing: Editing; onClose: () => void }) {
+export function ExpenseSheet({ editing, onClose, onMove }: { editing: Spending; onClose: () => void; onMove: () => void }) {
   const expense = editing !== 'new' && 'kind' in editing ? editing : null;
   const start: Partial<Expense> = expense ?? (editing !== 'new' && 'start' in editing ? editing.start : {});
-  const { today, categories, category, expenses, guess } = useData();
+  const { today, categories, category, expenses, guess, accounts, account, transfers, usual } = useData();
   const store = useStore();
   const toast = useToast();
   const [amount, setAmount] = useState(start.amount ? plainMoney(start.amount) : '');
@@ -23,6 +26,8 @@ export function ExpenseSheet({ editing, onClose }: { editing: Editing; onClose: 
   const [note, setNote] = useState(start.note ?? '');
   const [date, setDate] = useState(start.date ?? today);
   const [method, setMethod] = useState<Method>(start.method ?? expenses[0]?.method ?? 'upi');
+  // Undefined until you choose; null means it isn't tracked
+  const [chosen, setChosen] = useState<string | null | undefined>(expense ? (expense.accountId ?? null) : start.accountId);
   const [tried, setTried] = useState(false);
   const { busy, error, run } = useWork();
 
@@ -38,17 +43,24 @@ export function ExpenseSheet({ editing, onClose }: { editing: Editing; onClose: 
   // Your own choice always wins. Until you make one, the note suggests it.
   const suggested = useMemo(() => (picked || !note.trim() ? null : guess(note, paise).id), [picked, note, paise, guess]);
   const categoryId = picked || suggested || '';
+  const found = chosen === undefined ? usual(method, note) : chosen;
+  const from = found ? account(found) : undefined;
+  const places = from && !accounts.some((a) => a.id === from.id) ? [from, ...accounts] : accounts;
+  const noPlace = accounts.length > 0 && found === undefined;
   const goodDate = isDay(date) && date <= today && date >= '2000-01-01';
 
   const save = run(async () => {
     setTried(true);
-    if (!paise || !categoryId || !goodDate) return;
-    const next: Expense = { kind: 'expense', id: expense?.id ?? crypto.randomUUID(), amount: paise, date, categoryId, note: note.trim(), method, at: expense?.at ?? Date.now(), ...(expense?.ref && { ref: expense.ref }) };
+    if (!paise || !categoryId || !goodDate || noPlace) return;
+    const next: Expense = { kind: 'expense', id: expense?.id ?? crypto.randomUUID(), amount: paise, date, categoryId, note: note.trim(), method, at: expense?.at ?? Date.now(), ...(expense?.ref && { ref: expense.ref }), ...(found && { accountId: found }) };
     await change(store, [next]);
     // One correction can fix the rest, but only if you say so.
     const others = expense && expense.categoryId !== categoryId ? sameName(expenses, next) : [];
     if (others.length) toast(`${formatMoney(paise)} updated`, () => { void change(store, others.map((e) => ({ ...e, categoryId }))).then(() => toast(`${others.length} more moved to ${category(categoryId).name}`, () => void change(store, others))); }, `Move ${others.length} more “${note.trim().slice(0, 18)}”`);
-    else toast(`${formatMoney(paise)} ${expense ? 'updated' : 'added'}`);
+    else {
+      const left = from && balances([from], [next, ...expenses.filter((e) => e.id !== next.id)], transfers).get(from.id);
+      toast(`${formatMoney(paise)} ${expense ? 'updated' : 'added'}${left !== undefined && counts(from!, next) ? `. ${from!.name}: ${formatMoney(Math.abs(left))} ${from!.type === 'credit' ? (left > 0 ? 'in credit' : 'owed') : left < 0 ? 'below zero' : 'left'}` : ''}`);
+    }
     onClose();
   });
   const remove = run(async () => {
@@ -60,6 +72,7 @@ export function ExpenseSheet({ editing, onClose }: { editing: Editing; onClose: 
   return (
     <Sheet title={expense ? 'Edit expense' : 'Add expense'} onClose={onClose}>
       <form onSubmit={save} noValidate>
+        {!expense && accounts.length > 0 && <p className="instead">Not spending? <button type="button" onClick={onMove}>Move money or add money in</button></p>}
         <div className="amount">
           <Field label="Amount in rupees" inputMode="decimal" autoComplete="off" data-focus="" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)}
             error={tried && !paise ? 'Enter an amount like 250 or 99.50' : undefined} />
@@ -78,9 +91,20 @@ export function ExpenseSheet({ editing, onClose }: { editing: Editing; onClose: 
           <Field label="Date" type="date" max={today} min="2000-01-01" value={date} onChange={(e) => setDate(e.target.value)} error={tried && !goodDate ? 'Pick today or an earlier day' : undefined} />
           {date !== today ? <button type="button" onClick={() => setDate(today)}>Today</button> : <button type="button" onClick={() => setDate(addDays(today, -1))}>Yesterday</button>}
         </div>
+        {accounts.length > 0 && (
+          <fieldset>
+            <legend>Paid from</legend>
+            <div className="chips small">
+              {places.map((a) => <label key={a.id}><input type="radio" name="account" checked={found === a.id} onChange={() => { setChosen(a.id); if (!PAYS[a.type].includes(method)) setMethod(PAYS[a.type][0]!); }} /><span>{a.name}</span></label>)}
+              <label><input type="radio" name="account" checked={found === null} onChange={() => setChosen(null)} /><span>Not tracked</span></label>
+            </div>
+            {tried && noPlace && <p className="error" role="alert">Pick where it was paid from</p>}
+            {from && goodDate && !counts(from, { date, at: expense?.at ?? Date.now() }) && <p className="hint">This was before you entered {from.name}’s balance, so the balance won’t change.</p>}
+          </fieldset>
+        )}
         <fieldset>
           <legend>Paid with</legend>
-          <div className="chips small">{(Object.keys(METHODS) as Method[]).map((m) => <label key={m}><input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} /><span>{METHODS[m]}</span></label>)}</div>
+          <div className="chips small">{(Object.keys(METHODS) as Method[]).map((m) => <label key={m}><input type="radio" name="method" checked={method === m} onChange={() => { setMethod(m); if (from && !PAYS[from.type].includes(m)) setChosen(undefined); }} /><span>{METHODS[m]}</span></label>)}</div>
         </fieldset>
         {error && <p className="error" role="alert">{error.text}</p>}
         <div className="actions">

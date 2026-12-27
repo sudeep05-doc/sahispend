@@ -10,6 +10,7 @@ import { DayStrip } from '../charts.tsx';
 import { useData } from '../data.tsx';
 import { useSession } from '../session.tsx';
 import { Money, MonthPicker, useMonth } from '../ui.tsx';
+import { AccountStrip } from './Accounts.tsx';
 import { BillRow, useBills } from './Bills.tsx';
 import type { Editing } from './ExpenseSheet.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
@@ -74,6 +75,7 @@ export function HomeScreen({ edit }: { edit: (e: Editing) => void }) {
         </div>
         <DayStrip expenses={list} month={month} today={today} />
       </section>
+      {current && <AccountStrip budgetLeft={p && p.left > 0 ? p.left : null} />}
       <Rings spent={useMemo(() => byCategory(list), [list])} month={month} q={q} />
       <QuickAdd />
 

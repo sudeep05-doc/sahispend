@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isQuestion } from '../../../shared/insight/ask.ts';
 import { useCapture } from '../capture.tsx';
+import { useData } from '../data.tsx';
 import { Icon } from '../ui.tsx';
 
 const ASK = ['Where did my money go?', 'How much more than last month?', 'Which bills are coming up?'];
 
 export function QuickAdd() {
+  const { accounts } = useData();
   const { readText, readFiles, busy } = useCapture();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -59,7 +61,7 @@ export function QuickAdd() {
       <input ref={picker} type="file" hidden multiple accept="image/*,.pdf,.csv,.txt,.xls,.xlsx" onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void files(list); }} />
       <div className="egs">
         <button className="pick" onClick={() => picker.current!.click()} disabled={busy !== null}><Icon name="receipt" /><span role="status">{busy ?? 'Receipt or statement'}</span></button>
-        {ASK.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}
+        {(accounts.length ? ['How much is in my accounts?', ...ASK] : ASK).map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}
       </div>
     </section>
   );

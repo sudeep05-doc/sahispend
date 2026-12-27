@@ -1,5 +1,5 @@
 import { addDays, showDay } from '../dates.ts';
-import type { Expense } from '../items.ts';
+import type { Expense, Transfer } from '../items.ts';
 import { formatMoney } from '../money.ts';
 import type { Draft } from './draft.ts';
 
@@ -24,5 +24,21 @@ export function findTwins(drafts: Draft[], expenses: Expense[], typed: boolean):
     const near = byAmount.get(d.amount)?.find((e) => !used.has(e.id) && !(bank(d.ref) && bank(e.ref)) && (typed ? e.date === d.date && e.note.toLowerCase() === d.note.toLowerCase() : e.date >= addDays(d.date, -1) && e.date <= addDays(d.date, 1)));
     if (near) { used.add(near.id); twins.set(d.id, { certain: false, text: `You may have added this already: ${say(near)}` }); }
   }
+  return twins;
+}
+
+/** The same for money that moved: already recorded, or told twice, as when both banks send a message. */
+export function findMoveTwins(drafts: Draft[], transfers: Transfer[]): Map<string, Twin> {
+  const twins = new Map<string, Twin>();
+  const used = new Set<string>();
+  drafts.forEach((d, i) => {
+    const same = d.ref ? transfers.find((t) => t.ref === d.ref) : undefined;
+    if (same) { twins.set(d.id, { certain: true, text: `Already recorded on ${showDay(same.date, { day: 'numeric', month: 'short' })}` }); used.add(same.id); return; }
+    if (d.ref && drafts.slice(0, i).some((x) => x.ref === d.ref)) { twins.set(d.id, { certain: true, text: 'The same movement appears twice here' }); return; }
+    const close = (x: { date: string; amount: number | null }) => x.amount === d.amount && x.date >= addDays(d.date, -2) && x.date <= addDays(d.date, 2);
+    const near = transfers.find((t) => !used.has(t.id) && close(t) && (d.move === 'in') === (t.from === null));
+    if (near) { used.add(near.id); twins.set(d.id, { certain: false, text: `You may have recorded this already, on ${showDay(near.date, { day: 'numeric', month: 'short' })}` }); }
+    else if (d.move === 'card' && drafts.slice(0, i).some((x) => x.move === 'card' && close(x))) twins.set(d.id, { certain: false, text: 'This looks like the same card payment as one above' });
+  });
   return twins;
 }

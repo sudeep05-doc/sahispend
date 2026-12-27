@@ -103,7 +103,7 @@ test('categories can be removed without orphaning expenses, and exports are exac
   await d.page.evaluate(() => { const real = URL.createObjectURL; (window as any).files = []; URL.createObjectURL = (x) => { (window as any).files.push((x as Blob).text()); return real(x); }; HTMLAnchorElement.prototype.click = () => {}; });
   await d.press('Spreadsheet (CSV)');
   const csv = await d.page.evaluate(async () => (window as any).files[0]);
-  assert.match(csv, /,12\.05,Learning,"'=1\+1, ""quoted""",UPI$/);
+  assert.match(csv, /,12\.05,Learning,"'=1\+1, ""quoted""",UPI,$/);
 });
 
 test('no script errors on any page', () => assert.deepEqual(errors, []));

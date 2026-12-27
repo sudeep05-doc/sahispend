@@ -94,16 +94,16 @@ export function Meter({ value, max, label }: { value: number; max: number; label
 }
 
 /** The last amount counted to, so coming back after adding an expense counts on from there */
-let counted = { who: '', paise: 0 };
+const counted = new Map<string, number>();
 /** Counts to a new amount, so a change is seen and not only read. Screen readers get the amount itself. */
-export function Money({ paise }: { paise: number }) {
-  const who = useSession().me!.id;
+export function Money({ paise, from = 'month' }: { paise: number; from?: string }) {
+  const who = `${useSession().me!.id} ${from}`;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const before = () => (counted.who === who ? counted.paise : 0);
+  const before = () => counted.get(who) ?? 0;
   const [shown, setShown] = useState(() => (calm ? paise : before()));
   useEffect(() => {
     const start = before(), begin = performance.now();
-    counted = { who, paise };
+    counted.set(who, paise);
     if (start === paise || calm) return setShown(paise);
     let frame = 0;
     const step = (now: number) => {
@@ -120,7 +120,10 @@ export function Money({ paise }: { paise: number }) {
 }
 
 const PATHS = {
-  ask: 'M4 5h16v11h-8l-4.5 4v-4H4zM9.5 9a2.5 2.5 0 1 1 3.300 2.400c-.6.2-.8.5-.8 1', bills: 'M5 6h14v14H5zM5 10.5h14M9 4v4M15 4v4M9 15l2 2 4-4',
+  ask: 'M4 5h16v11h-8l-4.5 4v-4H4zM9.5 9a2.5 2.5 0 1 1 3.300 2.400c-.6.2-.8.5-.8 1',
+  bank: 'M4 9.5 12 5l8 4.5V11H4zM6 11v6M10 11v6M14 11v6M18 11v6M4 19.5h16', cash: 'M3.5 7h17v10h-17zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6.5 12h.01M17.5 12h.01', wallet: 'M4 7v11h16V8.5H5.5A1.5 1.5 0 0 1 5.5 5.5H17M16 13.2h.5', credit: 'M3.5 6h17v12h-17zM3.5 10h17M7 14.5h4',
+  move: 'M5 8.5h13M15 5l3.5 3.5L15 12M19 15.5H6M9 12l-3.5 3.5L9 19', into: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14', out: 'M12 15.5V4.5M7.5 9 12 4.5 16.5 9M5 19.5h14',
+  bills: 'M5 6h14v14H5zM5 10.5h14M9 4v4M15 4v4M9 15l2 2 4-4',
   home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', list: 'M5 6h14M5 12h14M5 18h9', budget: 'M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z',
   trends: 'M4 19h16M7 16v-5M12 16V6M17 16v-8', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', plus: 'M12 5v14M5 12h14', check: 'M4.5 12.5l5 5 10-11', close: 'M6 6l12 12M18 6 6 18',
   left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4', receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18z',

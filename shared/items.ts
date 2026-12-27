@@ -17,7 +17,27 @@ export interface Expense {
   at: number;
   /** Bank reference or statement row, when it came from one. Stops the same payment being added twice. */
   ref?: string;
+  /** Where the money came from. Missing when it isn't tracked */
+  accountId?: string;
 }
+export type AccountType = 'bank' | 'cash' | 'wallet' | 'credit';
+/** Somewhere money is kept, or a card it is owed on. Debit cards and UPI belong to their bank account. */
+export interface Account {
+  kind: 'account';
+  id: string;
+  name: string;
+  type: AccountType;
+  /** Whole paise it held at `from`/`at`. Below zero is owed. */
+  start: number;
+  from: string;
+  at: number;
+  /** A credit card's limit, in paise */
+  limit: number | null;
+  /** Last digits of the account and its cards, to recognise it in bank messages */
+  digits: string[];
+}
+/** Money that moved without being spent. A null end is outside your accounts, so `from: null` is money in. */
+export interface Transfer { kind: 'transfer'; id: string; amount: number; date: string; from: string | null; to: string | null; note: string; at: number; ref?: string }
 export interface Category { kind: 'category'; id: string; name: string; icon: string }
 /** A monthly limit that applies from one month until a later budget replaces it. An amount of 0 ends it. */
 export interface Budget { kind: 'budget'; id: string; amount: number; categoryId: string | null; from: string }
@@ -37,7 +57,7 @@ export interface Bill {
   method: Method;
   off: boolean;
 }
-export type Item = Expense | Category | Budget | Bill;
+export type Item = Expense | Category | Budget | Bill | Account | Transfer;
 
 /** An item plus where it stands on the server. `rev` goes up with every change an account makes. */
 export type Stored = Item & { rev: number; deleted: boolean };

@@ -13,10 +13,13 @@ export const looksLikeBank = (t: string) => /\b(a\/c|acct|debited|credited|refno
 /** Warnings and phone numbers at the end contain words like "UPI" and "card" that say nothing about the payment. */
 const body = (t: string) => t.replace(/\b(?:not (?:you|u|done)\b|if (?:not|this|you)\b|trxn\. not|to dispute|in case of|call (?:us )?(?:on )?\+?[\dx]|sms block|for (?:dispute|queries)|for other services|report (?:at|to)|view (?:balance|updated)).*$/is, ' ').trim();
 
+const BACK = 'Money coming back to you';
+/** "Never share your OTP" under a message about money that has already moved is a warning, not a code */
+const warned = (t: string) => (/\b(?:credited|debited) (?:for|by|with|rs|inr)\b/i.test(t) ? t.replace(/\b(?:never|do not|don.?t) share\b[^.]*/gi, ' ') : t);
 function whyNot(text: string, main: string): string | null {
-  if (/\b(otp|one[- ]time (?:password|code)|verification code)\b/i.test(text)) return 'A security code, not a payment';
+  if (/\b(otp|one[- ]time (?:password|code)|verification code)\b/i.test(warned(text))) return 'A security code, not a payment';
   if (/\b(declined|failed|unsuccessful|not processed|insufficient (?:funds|balance)|rejected|cancelled)\b/i.test(main)) return 'This payment didn’t go through';
-  if (/\b(revers(?:ed|al)|refund(?:ed)?|cashback|returned|reinstated)\b/i.test(main)) return 'Money coming back to you';
+  if (/\b(revers(?:ed|al)|refund(?:ed)?|cashback|returned|reinstated)\b/i.test(main)) return BACK;
   if (/\b(?:un)?blocked (?:in|by|on)\b|\bapplication\b.*\breceived\b/i.test(main)) return 'Money set aside, not spent';
   if (/\b(will be|to be|would be|shall be) (?:auto[- ]?)?(?:debited|deducted|charged|paid|made)|\bupcoming\b|\bis due\b|\b(?:amount|total|min(?:imum)?|payment) (?:amt |amount )?due\b|\bdue (?:on|date|by|tomorrow|today)\b|\brequest(?:ed|s|ing)?\b.*\bmoney\b|\bhas requested\b|\bcollect request\b|\bstatement\b.*\b(?:ready|generated|sent)\b|\bis ready\b/i.test(main)) return 'A reminder or request, not a payment';
   if (/\b(pre-?approved|apply now|eligible|offer|win |congratulations.*\bloan|limit (?:has been|is) (?:increased|updated)|added as|registered|activated?)\b/i.test(main) && !/\b(debited|spent|sent|withdrawn)\b/i.test(main)) return 'An offer or notice, not a payment';
@@ -60,6 +63,13 @@ function payee(text: string): string {
 }
 const how = (t: string): Method => (/\bupi\b|\bvpa\b|\brrn\b|^sent rs\.?\s?[\d,.]+ from \w+ bank a\/c .* ref \d/i.test(t) ? 'upi' : /card\b|\bcc\b/i.test(t) ? 'card' : 'bank');
 
+/** Last digits of the accounts and cards in a message, like XX1234 or "ending 1234" */
+export function tailsIn(t: string): string[] {
+  const found = [...t.matchAll(/(?:[x*•]+[\s-]?|(?:\ba\/c|\bacct?|\baccount|\bcard|\bending|\bac(?= \d))(?:\s?(?:no|num|number|ending|with|in|is))*[\s.:-]{0,3})\d*?(\d{3,4})(?!\d|[,.]\d)/gi)].map((m) => m[1]!);
+  return [...new Set(found)];
+}
+const sender = (t: string) => { if (/\bsalary\b/i.test(t)) return 'Salary'; const raw = new RegExp(`\\b(?:by|from)\\s+(?:vpa\\s+)?${NAME}${STOP}`, 'i').exec(t)?.[1]?.trim(); return raw && !NOT_NAME.test(raw) && !/^\d/.test(raw) ? tidyName(raw.replace(/@\w+$/, '').replace(/[._]+/g, ' ')) : ''; };
+
 /** A paste can hold many messages. Blank lines separate them; so do lines that are each a full message. */
 function split(text: string): string[] {
   return text.replace(/\r/g, '').split(/\n\s*\n/).flatMap((block) => {
@@ -78,18 +88,22 @@ export function readMessage(raw: string, today: string): Reading {
   const skip = (reason: string): Reading => ({ drafts: [], skipped: [{ text, reason }] });
 
   const no = whyNot(text, main);
-  if (no) return skip(no);
+  // A refund that has arrived raises a balance; one that's only promised doesn't.
+  const back = no === BACK && !/\b(?:will|shall|would|may be|if|within|initiated|request(?:ed)?|soon)\b/i.test(main);
+  if (no && !back) return skip(no);
   const bill = isCardBill(main);
   const [out, into] = [main.search(OUT), main.search(IN)];
-  if (bill && !/\bdebited\b/i.test(main)) return skip('Paying a card bill. The purchases on the card are the expenses');
-  if (out < 0 && into < 0) return skip('No payment in it');
-  if (out < 0 || (into >= 0 && into < out)) return skip('Money you received');
+  const paidCard = !back && bill && !/\bdebited\b/i.test(main);
+  if (!back && !paidCard && out < 0 && into < 0) return skip('No payment in it');
+  const came = back || !paidCard && (out < 0 || (into >= 0 && into < out));
+  const aside = back ? BACK : paidCard ? 'Paying a card bill. The purchases on the card are the expenses' : came ? 'Money you received' : null;
 
   const amounts = [...main.matchAll(MONEY)].filter((m) => !/(?:\b|avl|clr)(?:bal(?:ance)?|limit|lmt|due|outstanding|o\/s|bal\w*)\b[^a-z\d]*(?:is|in|of|:)?[^a-z\d]*$/i.test(main.slice(Math.max(0, m.index - 24), m.index))).map((m) => parseMoney(m[1]!.replace(/,$/, '')));
   const foreign = FOREIGN.exec(main);
   const bare = /\b(?:debited|credited) (?:by|with|for) (\d[\d,]*(?:\.\d{1,2})?)\b/i.exec(main)?.[1];
   const doubts: string[] = [];
   let amount = amounts[0] ?? (bare ? parseMoney(bare) : null);
+  if (aside && (foreign || !amount)) return skip(aside);
   if (foreign && (!amounts.length || foreign.index < main.search(new RegExp(MONEY.source, 'i')))) {
     if (!Number(foreign[2]!.replaceAll(',', ''))) return skip('A card check for zero, not a payment');
     amount = null;
@@ -106,11 +120,13 @@ export function readMessage(raw: string, today: string): Reading {
 
   const digits = /(?:ref|rrn|upi|imps|p2[amp]|txn|transaction number)[^\d]{0,14}(\d{12})(?!\d)/i.exec(main)?.[1];
   const ref = digits && !/^0+$/.test(digits) ? digits : undefined;
+  const tails = tailsIn(main);
+  if (aside) return { drafts: [], skipped: [{ text, reason: aside, move: newDraft({ amount, date, note: back ? 'Refund' : came ? sender(main) : 'Card bill', method: 'bank', doubts, move: came ? 'in' : 'card', tails, ...(ref && { ref }) }) }] };
   const note = payee(main);
   const hold = /\bwithdrawn\b|\batm\b(?! card)/i.test(main) && !/\bspent\b/i.test(main) ? 'Cash taken out. Add what you spend it on instead.'
     : bill ? 'Paying a card bill. The purchases on the card are the expenses.'
     : /\b(?:ppf|ssy|fd no|to fd|fixed deposit|recurring deposit|rd a\/c|mutual fund|sip)\b/i.test(main) ? 'Savings, not spending.' : undefined;
-  return { skipped: [], drafts: [newDraft({ amount, date, note: hold?.startsWith('Cash') ? 'Cash withdrawal' : hold?.startsWith('Savings') ? 'Savings' : note, method: how(main), doubts, ...(ref && { ref }), ...(hold && { hold }) })] };
+  return { skipped: [], drafts: [newDraft({ amount, date, note: hold?.startsWith('Cash') ? 'Cash withdrawal' : hold?.startsWith('Savings') ? 'Savings' : note, method: how(main), doubts, tails, ...(ref && { ref }), ...(hold && { hold, move: hold.startsWith('Cash') ? 'cash' as const : bill ? 'card' as const : 'out' as const }) })] };
 }
 
 export function readMessages(text: string, today: string): Reading {

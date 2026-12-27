@@ -9,7 +9,7 @@ export function dayName(day: string, today: string) {
 }
 
 export function Rows({ list, edit, showDate }: { list: Expense[]; edit: (e: Expense) => void; showDate?: boolean }) {
-  const { category, pending, today } = useData();
+  const { category, account, pending, today } = useData();
   return (
     <ul className="rows">
       {list.map((e) => {
@@ -18,7 +18,7 @@ export function Rows({ list, edit, showDate }: { list: Expense[]; edit: (e: Expe
           <li key={e.id}>
             <button onClick={() => edit(e)}>
               <CategoryIcon category={c} />
-              <span><b>{e.note || c.name}</b><small>{[e.note && c.name, METHODS[e.method], showDate && dayName(e.date, today)].filter(Boolean).join(', ')}{pending.has(e.id) && <em>Not synced yet</em>}</small></span>
+              <span><b>{e.note || c.name}</b><small>{[e.note && c.name, (e.accountId && account(e.accountId)?.name) || METHODS[e.method], showDate && dayName(e.date, today)].filter(Boolean).join(', ')}{pending.has(e.id) && <em>Not synced yet</em>}</small></span>
               <strong>{formatMoney(e.amount)}</strong>
             </button>
           </li>

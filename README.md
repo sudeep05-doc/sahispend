@@ -2,7 +2,7 @@
 
 An expense tracker you can rely on: exact to the paisa, usable with no connection, and careful with your data. *Sahi* is Hindi for "right".
 
-It rebuilds [Expense-Tracker-MERN](https://github.com/sudeep05-doc/Expense-Tracker-MERN). Stage 1 was the exact, offline base. Stage 2 added quick ways to put expenses in. Stage 3 learns from them: categories, bills, forecasts and answers to questions.
+It rebuilds [Expense-Tracker-MERN](https://github.com/sudeep05-doc/Expense-Tracker-MERN). Stage 1 was the exact, offline base. Stage 2 added quick ways to put expenses in. Stage 3 learns from them: categories, bills, forecasts and answers to questions. Accounts then show what's left in the bank, in cash and on cards.
 
 **Try it without an account:** the welcome page opens the real app with made-up data. That data stays in the browser, the server is never contacted, and closing the sample deletes it.
 
@@ -11,7 +11,7 @@ It rebuilds [Expense-Tracker-MERN](https://github.com/sudeep05-doc/Expense-Track
 | You give it | Example |
 |---|---|
 | A sentence, in English, Hindi or Hinglish | `chai 40, auto 120 yesterday` · `दूध के ₹60 दिए` |
-| Bank and UPI messages | Paste one or many. OTPs, refunds, reminders and money received are left out, with the reason |
+| Bank and UPI messages | Paste one or many. OTPs and reminders are left out, with the reason. So are refunds and money received, unless you track accounts |
 | Receipt photos and payment screenshots | Choose several at once. The part of the photo with the total is shown beside the amount |
 | Bank and card statements | PDF (with its password), CSV, XLSX, and the web pages some banks save as .xls |
 | Something shared from another app | On Android, once SahiSpend is installed |
@@ -28,7 +28,18 @@ To speak instead of typing, use the microphone on your phone's keyboard.
 | **Bills** | Finds rent, recharges and subscriptions in your expenses and offers to add them. Shows what's due, notices price rises, and makes a calendar file so your phone can alert you |
 | **Forecast** | Where the month is heading, as a likely range, and which budgets it will pass |
 | **Safe to spend** | What's left for each day, after keeping money aside for bills still due |
+| **Accounts** | What each bank account, wallet, purse and credit card holds or owes now, and what's left after paying the cards |
 | **Categories** | Follow your own corrections. One correction can move every expense with that name |
+
+## Accounts
+
+Enter once what each place holds. After that:
+- **Spending** comes off the account it was paid from. UPI and debit cards belong to their bank account; a credit card shows what you owe.
+- **Moving money** (a cash withdrawal, a card bill, a transfer) changes two balances and is never counted as spending. Salary and refunds are "money in"; savings and loans are "money out".
+- **Which account?** The app uses your habit for that name or way of paying, or the only one it could be. Otherwise it asks. Bank messages are matched by the last digits you give an account.
+- **If a balance drifts,** Correct balance compares it with the real figure and offers to record the difference.
+
+Accounts are optional. Without them, nothing else changes. SahiSpend never connects to a bank.
 
 ## Run it
 
@@ -45,7 +56,7 @@ Open http://localhost:8788 and press **Try it with sample data**. To have the sa
 |---|---|
 | `npm run dev` | Development, with live reload on port 5178 |
 | `npm test` | Money, reading, insights, accounts, sync and import, against a real throwaway MongoDB |
-| `npm run test:browser` | The welcome page and sample, adding by text, photo and file, questions, bills, offline use, conflicts, accessibility and speed in real Chrome |
+| `npm run test:browser` | The welcome page and sample, adding by text, photo and file, questions, bills, accounts, offline use, conflicts, accessibility and speed in real Chrome |
 | `npm run check` | Type check |
 | `npm run shots` | Retakes the welcome page's pictures from the running app. Run it after changing how a screen looks, then build again |
 
@@ -66,6 +77,8 @@ Open http://localhost:8788 and press **Try it with sample data**. To have the sa
 **Learning** (`shared/insight/learn.ts`) uses only your own expenses. The latest correction for a name wins; a very different amount counts as a different kind of payment; new names are judged by their words, typing slips included. If two categories are about as likely, it offers both and picks neither.
 
 **Bills** (`shared/insight/bills.ts`) are found by their rhythm: weekly to yearly, including the 28, 56 and 84 days of phone packs. A finding is only a suggestion until you add it, and a refusal is remembered. A bill counts as paid when you record an expense that matches it.
+
+**Balances** (`shared/accounts.ts`) are never stored. Each is the amount you entered plus everything recorded since, so an edit, an undo or a change from another device can't leave one wrong. Anything dated before the amount you entered is already part of it and isn't counted again.
 
 **The forecast** (`shared/insight/forecast.ts`) is what's spent, plus bills still due, plus ordinary days at your own pace. It waits for four weeks of history.
 
@@ -105,6 +118,7 @@ The old database is only read. Old passwords keep working, and get stronger stor
 | Input | Result | Measured on |
 |---|---|---|
 | Bank messages | 88 of 92 sorted correctly into spending or not, on the first try | Anonymised messages from 12 banks not used while building. 91 of 92 after fixes |
+| Money in, and which account | 70 of 88 credits recognised on the first try, all 88 after fixes. Account digits right in 129 of 130, then 146 of 146 | The same kind of messages, also used for the fixes. No payment was mistaken for money in |
 | Statements | All 431 payments right | 10 generated files in the style of Indian banks |
 | Receipts and payment screens | 56 of 56 totals and dates right, 19 of them with a question | Generated images with blur, tilt, shadow and JPEG noise, not used while building |
 | Questions | 55 of 60 answered correctly on the first try. In the other 5 the answer showed it had counted something else | Questions in English, Hinglish and Hindi, written before running them. All 206 in `tests/questions.ts` are right after fixes |
@@ -120,9 +134,10 @@ Generated files and simulated people are easier than real ones. Expect lower sco
 - Older binary .xls files and scanned PDFs can't be read. Choose CSV, XLSX or the bank's own PDF.
 - A web app can't read SMS by itself. Paste messages, or share them from another app on Android.
 - Amounts must be in figures: "chai 40", not "chai forty".
-- Questions it can answer are about what you've recorded: totals, counts, averages, comparisons, largest and latest, budgets, bills and this month's forecast. It isn't a chatbot and gives no advice.
+- Questions it can answer are about what you've recorded: totals, counts, averages, comparisons, largest and latest, budgets, bills, balances and this month's forecast. It isn't a chatbot and gives no advice.
 - It can't alert you while it's closed. Bills show when you open it, and the calendar file covers the rest. If a bill changes, add the file again.
-- Rupees only, one person per account, and expenses only (no income).
+- Balances are only as complete as what you record. The app can't see your bank, so correct them now and then.
+- Money in raises a balance, but there are no income reports. Rupees only, and one person per sign-in.
 - Data on the device is not encrypted by the app. It relies on the device's own lock.
 - If you lose both the password and the recovery code, the account can't be recovered.
 - Sign-in attempt counts are kept in memory, so they reset when the server restarts.

@@ -12,7 +12,7 @@ try {
   await page.goto(base);
   await page.waitForSelector('.pitch .primary').then((b) => b!.click());
   await page.waitForSelector('.rings');
-  for (const [name, path] of [['home', '/'], ['ask', '/ask?q=How+much+more+did+I+spend+on+food+than+last+month%3F'], ['bills', '/bills']] as const) {
+  for (const [name, path] of [['home', '/'], ['accounts', '/accounts'], ['ask', '/ask?q=How+much+more+did+I+spend+on+food+than+last+month%3F'], ['bills', '/bills']] as const) {
     await page.goto(base + path);
     await page.waitForSelector('main h1');
     await page.addStyleTag({ content: '.trying, .update { display: none !important; }' });

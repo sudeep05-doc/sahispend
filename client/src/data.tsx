@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { today as readToday } from '../../shared/dates.ts';
+import { balances, habits, sortAccounts, type Usual } from '../../shared/accounts.ts';
 import { learner, type Guess } from '../../shared/insight/learn.ts';
-import type { Bill, Budget, Category, Expense, Stored } from '../../shared/items.ts';
+import type { Account, Bill, Budget, Category, Expense, Stored, Transfer } from '../../shared/items.ts';
 import { useStore } from './session.tsx';
 import type { Pending } from './store.ts';
 
@@ -13,6 +14,14 @@ interface Data {
   categories: Category[];
   budgets: Budget[];
   bills: Bill[];
+  accounts: Account[];
+  transfers: Transfer[];
+  /** What each account holds now, in paise */
+  balance: Map<string, number>;
+  /** Also knows removed accounts */
+  account: (id: string) => Account | undefined;
+  /** The account a payment usually comes from */
+  usual: Usual;
   /** Suggests a category from how this person files things */
   guess: (note: string, amount?: number | null) => Guess;
   pending: Map<string, Pending>;
@@ -39,7 +48,12 @@ export function DataProvider({ children, loading }: { children: ReactNode; loadi
     if (!items) return null;
     const live = items.filter((i) => !i.deleted);
     const names = new Map(items.filter((i) => i.kind === 'category').map((c) => [c.id, c as Stored & Category]));
+    const places = new Map(items.filter((i) => i.kind === 'account').map((a) => [a.id, a as Stored & Account]));
+    const accounts = sortAccounts(live.filter((i) => i.kind === 'account') as Account[]);
+    const transfers = live.filter((i) => i.kind === 'transfer') as Transfer[];
     return {
+      accounts, transfers, account: (id: string) => places.get(id),
+      balance: balances(accounts, live.filter((i) => i.kind === 'expense') as Expense[], transfers),
       expenses: (live.filter((i) => i.kind === 'expense') as Expense[]).sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at || b.id.localeCompare(a.id)),
       categories: (live.filter((i) => i.kind === 'category') as Category[]).sort((a, b) => a.name.localeCompare(b.name)),
       budgets: live.filter((i) => i.kind === 'budget') as Budget[],
@@ -53,7 +67,9 @@ export function DataProvider({ children, loading }: { children: ReactNode; loadi
     // Learned when first needed, from the latest corrections back. An edit still waiting to sync is newer than any that has.
     let learned: Data['guess'] | undefined;
     const guess: Data['guess'] = (note, amount) => (learned ??= learner(base.categories, base.expenses, (e) => { const p = pending.get(e.id); return p ? p.at : (e as Stored & Expense).rev; }))(note, amount);
-    return { ...base, today, pending, guess };
+    let habit: Usual | undefined;
+    const usual: Usual = (method, note) => (habit ??= habits(base.accounts, base.expenses))(method, note);
+    return { ...base, today, pending, guess, usual };
   }, [base, outbox, today]);
   return value ? <Context value={value}>{children}</Context> : loading;
 }

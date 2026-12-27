@@ -1,7 +1,8 @@
 import { byCategory, limitFor, pace, sum } from '../budget.ts';
 import { plain } from '../capture/words.ts';
 import { addDays, addMonths, daysInMonth, monthOf, showDay, showMonth } from '../dates.ts';
-import { METHODS, type Bill, type Budget, type Category, type Expense, type Method } from '../items.ts';
+import { askHoldings } from './holdings.ts';
+import { METHODS, type Account, type Bill, type Budget, type Category, type Expense, type Method, type Transfer } from '../items.ts';
 import { formatMoney, parseMoney } from '../money.ts';
 import { daysBetween, dueBy, dueList, pays, showRhythm } from './bills.ts';
 import { forecast, lastFullMonths, roughly } from './forecast.ts';
@@ -12,7 +13,7 @@ import { ALL, monthPeriod, previous, sameStretch, takePeriods, whole, type Perio
 // ordinary arithmetic does the rest, so an answer can be incomplete but never made up.
 // What was understood is always shown, and words that weren't are named.
 
-export interface Facts { expenses: Expense[]; categories: Category[]; budgets: Budget[]; bills: Bill[]; today: string }
+export interface Facts { expenses: Expense[]; categories: Category[]; budgets: Budget[]; bills: Bill[]; accounts?: Account[]; transfers?: Transfer[]; today: string }
 type Measure = 'sum' | 'count' | 'average' | 'largest' | 'smallest' | 'latest' | 'list' | 'compare' | 'group' | 'budget' | 'forecast' | 'bills' | 'share';
 export interface Query {
   measure: Measure;
@@ -62,7 +63,7 @@ export function isQuestion(text: string): boolean {
   // With a number in it, only a clear question counts: "find me 200 recharge" is an expense.
   if (/\d/.test(t)) return /^(?:how (?:much|many|often)|what (?:did|was|were|is my|are my)|which|when did|where did|show me|show my)(?= )/.test(t);
   if (START.test(t)) return true;
-  return !/\d/.test(t) && whole('spent|spend|spending|budget|bills due|biggest|largest|forecast|this month|last month|this week|last week|breakdown|summary|kharch|kharcha').test(t);
+  return !/\d/.test(t) && whole('spent|spend|spending|budget|bills due|biggest|largest|balance|forecast|this month|last month|this week|last week|breakdown|summary|kharch|kharcha').test(t);
 }
 
 const ALIAS: Record<string, string> = {
@@ -250,10 +251,12 @@ function follow(u: Understood, before: Query): Query {
 const no = (title: string, detail?: string, next = EXAMPLES): Answer => ({ ok: false, title, ...(detail && { detail }), read: [], next });
 
 export function ask(question: string, facts: Facts, before?: Query): Answer {
+  const held = askHoldings(question, facts);
+  if (held) return held;
   const u = understand(question.replace(/^\s*(?:(?:and|what about|how about|aur|और)(?=\s)\s*)+/i, '') || question, facts);
   const lost = no('I couldn’t work out that question', 'I can add up, count, compare and list what you’ve recorded. Try one of these.');
   if (!u) return lost;
-  if ('cannot' in u) return no(`SahiSpend doesn’t know about ${u.cannot}`, 'It only records what you spend, so it can’t answer that.');
+  if ('cannot' in u) return no(`SahiSpend doesn’t know about ${u.cannot}`, /balance/.test(u.cannot) ? 'Add your bank, cash and cards under Accounts, and it can.' : 'It answers from what you spend and what your accounts hold, so it can’t answer that.');
   if ('slip' in u) return no(`I couldn’t find “${u.slip.word}”`, `Did you mean ${upper(u.slip.instead)}?`, [`How much on ${upper(u.slip.instead)}?`, `How much on ${upper(u.slip.instead)} in all time?`]);
   // "How many times?" leans on the question before it. "How much did I spend?" stands alone.
   const lean = !u.said.has('measure') || /^(?:and|what about|how about|aur|और)(?= )/i.test(question.trim())

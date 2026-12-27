@@ -86,7 +86,7 @@ function PasswordSheet({ mode, onClose }: { mode: 'password' | 'code' | 'delete'
 
 export function SettingsScreen() {
   const { me, sync, syncNow, leave, store } = useSession();
-  const { categories, category, expenses, budgets, bills, pending, today } = useData();
+  const { categories, category, account, expenses, budgets, bills, accounts, transfers, pending, today } = useData();
   const toast = useToast();
   const [cat, setCat] = useState<Category | 'new' | null>(null);
   const [secure, setSecure] = useState<'password' | 'code' | 'delete' | null>(null);
@@ -126,8 +126,8 @@ export function SettingsScreen() {
         <h2>Your data</h2>
         <p className="hint">{expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}. Downloads work without a connection.</p>
         <div className="row">
-          <button onClick={() => { download(`sahispend-${today}.csv`, toCsv(expenses, (id) => category(id).name), 'text/csv'); toast('Spreadsheet downloaded'); }}>Spreadsheet (CSV)</button>
-          <button onClick={() => { download(`sahispend-backup-${today}.json`, toBackup(expenses, categories, budgets, bills), 'application/json'); toast('Backup downloaded'); }}>Full backup (JSON)</button>
+          <button onClick={() => { download(`sahispend-${today}.csv`, toCsv(expenses, (id) => category(id).name, (id) => account(id)?.name ?? ''), 'text/csv'); toast('Spreadsheet downloaded'); }}>Spreadsheet (CSV)</button>
+          <button onClick={() => { download(`sahispend-backup-${today}.json`, toBackup(expenses, categories, budgets, bills, accounts, transfers), 'application/json'); toast('Backup downloaded'); }}>Full backup (JSON)</button>
         </div>
       </section>
       {!me!.demo && <section className="panel">

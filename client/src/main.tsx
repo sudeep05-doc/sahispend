@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { CaptureProvider, useCapture } from './capture.tsx';
 import { DataProvider, useData } from './data.tsx';
+import { AccountScreen, AccountsScreen } from './screens/Accounts.tsx';
 import { AskScreen } from './screens/Ask.tsx';
 import { AuthScreen } from './screens/Auth.tsx';
 import { BillsScreen, useBills } from './screens/Bills.tsx';
@@ -12,6 +13,7 @@ import { CheckScreen } from './screens/Check.tsx';
 import { ExpenseSheet, type Editing } from './screens/ExpenseSheet.tsx';
 import { ExpensesScreen } from './screens/Expenses.tsx';
 import { HomeScreen } from './screens/Home.tsx';
+import { MoveSheet } from './screens/MoveSheet.tsx';
 import { ReviewScreen } from './screens/Review.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
 import { TrendsScreen } from './screens/Trends.tsx';
@@ -24,7 +26,7 @@ const PAGES = [
   // The first four fit a phone's bottom bar, with Add in the middle. The rest are a tap away on Home or at the top.
   { to: '/', name: 'Home', icon: 'home', phone: true }, { to: '/expenses', name: 'Expenses', icon: 'list', phone: true },
   { to: '/budgets', name: 'Budgets', icon: 'budget', phone: true }, { to: '/trends', name: 'Trends', icon: 'trends', phone: true },
-  { to: '/ask', name: 'Ask', icon: 'ask', phone: false }, { to: '/bills', name: 'Bills', icon: 'bills', phone: false }, { to: '/settings', name: 'Settings', icon: 'settings', phone: false },
+  { to: '/accounts', name: 'Accounts', icon: 'wallet', phone: false }, { to: '/ask', name: 'Ask', icon: 'ask', phone: false }, { to: '/bills', name: 'Bills', icon: 'bills', phone: false }, { to: '/settings', name: 'Settings', icon: 'settings', phone: false },
 ] as const;
 
 /** Says where your changes are, in words */
@@ -54,7 +56,7 @@ function Shell() {
   useEffect(() => { if ('setAppBadge' in navigator) (owed ? navigator.setAppBadge(owed) : navigator.clearAppBadge()).catch(() => {}); }, [owed]);
   const review = [...pending.values()].filter((p) => p.state !== 'waiting').length;
   useEffect(() => { if (params.has('add')) { setEditing('new'); setParams((p) => { p.delete('add'); return p; }, { replace: true }); } }, [params, setParams]);
-  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? (pathname === '/check' ? 'Check' : 'Review')} · SahiSpend`; }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? (pathname === '/check' ? 'Check' : pathname.startsWith('/accounts/') ? 'Account' : 'Review')} · SahiSpend`; }, [pathname]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest('input, select, textarea, dialog')) { e.preventDefault(); setEditing('new'); }
@@ -83,6 +85,8 @@ function Shell() {
           <Route path="/budgets" element={<BudgetsScreen />} />
           <Route path="/trends" element={<TrendsScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
+          <Route path="/accounts" element={<AccountsScreen edit={setEditing} />} />
+          <Route path="/accounts/:id" element={<AccountScreen key={pathname} edit={setEditing} />} />
           <Route path="/ask" element={<AskScreen edit={setEditing} />} />
           <Route path="/bills" element={<BillsScreen edit={setEditing} />} />
           <Route path="/check" element={<CheckScreen />} />
@@ -91,7 +95,9 @@ function Shell() {
           <Route path="*" element={<div className="empty"><h1>That page isn’t here</h1><Link to="/">Go to Home</Link></div>} />
         </Routes>
       </main>
-      {editing && <ExpenseSheet editing={editing} onClose={() => setEditing(null)} />}
+      {editing && (typeof editing === 'object' && 'move' in editing
+        ? <MoveSheet start={editing.move} onClose={() => setEditing(null)} />
+        : <ExpenseSheet editing={editing} onClose={() => setEditing(null)} onMove={() => setEditing({ move: {} })} />)}
     </div>
   );
 }

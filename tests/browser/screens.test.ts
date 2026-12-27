@@ -16,10 +16,12 @@ before(async () => {
   const items = [
     { kind: 'budget', id: 'budget:total:2024-01', categoryId: null, from: '2024-01', amount: 2000000 }, { kind: 'budget', id: 'budget:food:2024-01', categoryId: 'food', from: '2024-01', amount: 10000 },
     { kind: 'bill', id: 'bill:rent', name: 'Rent for the flat in Indiranagar', amount: 1850000, varies: false, unit: 'month', every: 1, start: addDays(today(), 2), categoryId: 'home', method: 'bank', off: false }, { kind: 'bill', id: 'bill:old', name: 'Gym', amount: 90000, varies: true, unit: 'month', every: 3, start: today(), categoryId: 'health', method: 'upi', off: true },
+    { kind: 'account', id: 'hdfc', name: 'HDFC Bank salary account', type: 'bank', start: 9999999999, from: '2020-01-01', at: 0, limit: null, digits: ['1234', '5678'] }, { kind: 'account', id: 'cash', name: 'Cash', type: 'cash', start: -5000, from: '2020-01-01', at: 0, limit: null, digits: [] },
+    { kind: 'account', id: 'card', name: 'Credit card for groceries', type: 'credit', start: -2500000, from: '2020-01-01', at: 0, limit: 2000000, digits: ['9876'] }, { kind: 'transfer', id: 't1', amount: 200000, date: today(), from: 'hdfc', to: 'card', note: 'Card bill', at: 5 }, { kind: 'transfer', id: 't2', amount: 4500000, date: today(), from: null, to: 'hdfc', note: '', at: 6 },
     // Months above ₹20,000 have the widest labels
     ...Array.from({ length: 6 }, (_, i) => ({ kind: 'expense', id: `big${i}`, amount: 2348000, date: `${addMonths(monthOf(today()), -i)}-01`, categoryId: 'learning', note: 'College fees', method: 'bank', at: i })),
     { kind: 'expense', id: 'z1', amount: 30000, date: today(), categoryId: 'food', note: 'Zomato', method: 'upi', at: 1 },
-    ...Array.from({ length: 5000 }, (_, i) => ({ kind: 'expense', id: `e${i}`, amount: 1000 + i, date: addDays(today(), -Math.floor(i / 7)), categoryId: cats[i % 5], note: `Entry ${i}`, method: 'upi', at: i })),
+    ...Array.from({ length: 5000 }, (_, i) => ({ kind: 'expense', id: `e${i}`, amount: 1000 + i, date: addDays(today(), -Math.floor(i / 7)), categoryId: cats[i % 5], note: `Entry ${i}`, method: 'upi', at: i, accountId: 'hdfc' })),
   ];
   await Promise.all(Array.from({ length: 26 }, (_, i) => items.slice(i * 200, (i + 1) * 200)).filter((l) => l.length).map((l) => api.post('/sync', { user: user.id, since: 1e9, ops: l.map((item) => ({ op: crypto.randomUUID(), base: 0, deleted: false, item })) })));
 });
@@ -46,15 +48,21 @@ for (const [width, dark] of [[1280, false], [390, true], [320, false], [768, tru
     for (const path of ['/signin', '/signup']) { await page.goto(s.url.replace('/api', '') + path); await page.waitForSelector('form'); await check(page, path); }
     await d.signIn('many@example.com'); await d.synced();
     for (const name of ['Home', 'Expenses', 'Budgets', 'Trends', 'Settings']) { await d.go(name); if (name === 'Settings') await d.sees('This device'); await wait(150); await check(page, name); }
-    for (const [path, says] of [['/ask', 'Questions to try'], ['/ask?q=Where+did+my+money+go%3F', 'you spent'], ['/ask?q=how+much+on+zomatto', 'Did you mean'], ['/ask?q=average+per+month', 'on average'], ['/bills', 'Coming up']] as const) {
+    for (const [path, says] of [['/ask', 'Questions to try'], ['/ask?q=Where+did+my+money+go%3F', 'you spent'], ['/ask?q=how+much+on+zomatto', 'Did you mean'], ['/ask?q=average+per+month', 'on average'], ['/ask?q=how+much+is+in+my+accounts', 'You have'], ['/accounts/hdfc', 'What changed it'], ['/accounts/card', 'owed'], ['/accounts', 'over its limit'], ['/bills', 'Coming up']] as const) {
       await page.goto(s.url.replace('/api', '') + path);
       if (path !== '/ask') await d.sees(says); else await page.waitForSelector('.asks');
       await wait(150); await check(page, path);
     }
+    await d.go('Accounts'); await d.press('Add account'); await d.choose('Credit card'); await d.fill('Last 4 digits (optional)', '1'); await d.submit(); await wait(100); await check(page, 'add an account');
+    await page.keyboard.press('Escape'); await d.press('Move money'); await d.submit(); await wait(100); await check(page, 'move money');
+    await page.keyboard.press('Escape'); await d.go('Home'); await d.fill('Type an expense, bank message or question', 'withdrew 500'); await d.press('Read'); await page.waitForSelector('.moves'); await check(page, 'check a movement');
+    await d.press('Discard'); await d.go('Bills');
     await d.press('Add a bill'); await d.submit(); await wait(100); await check(page, 'add a bill');
     await page.keyboard.press('Escape');
     await d.go('Home');
     await d.press('Add expense');
+    const icon = await page.$eval('dialog .chips .cat-icon svg', (e) => e.getBoundingClientRect().width);
+    assert.ok(icon > 12, `category drawings show in the form, ${icon}px wide`);
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLInputElement).labels?.[0]?.textContent), 'Amount in rupees', 'ready to type the amount');
     await d.submit(); await wait(100); await check(page, 'add expense');
     const focus = await page.evaluate(() => document.activeElement?.closest('dialog') !== null);

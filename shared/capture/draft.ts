@@ -1,3 +1,4 @@
+import type { Move } from '../accounts.ts';
 import type { Method } from '../items.ts';
 
 /** Something the app thinks was an expense. It only becomes one when the person says so. */
@@ -18,8 +19,14 @@ export interface Draft {
   maybeDate?: string;
   /** Other readings of a printed amount */
   maybeAmounts?: number[];
+  /** Set when money moved without being spent */
+  move?: Move;
+  from?: string | null;
+  to?: string | null;
+  /** Last digits of accounts and cards named with it */
+  tails?: string[];
 }
-export interface Skipped { text: string; reason: string }
+export interface Skipped { text: string; reason: string; /** The same thing as a movement of money, for people who track accounts */ move?: Draft }
 export interface Reading { drafts: Draft[]; skipped: Skipped[] }
 
 let n = 0;
