@@ -1,0 +1,101 @@
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { addMonths, monthOf, showMonth } from '../../shared/dates.ts';
+import { ApiError } from './api.ts';
+import { useData } from './data.tsx';
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); d.querySelector<HTMLElement>('[data-focus]')?.focus(); return () => d.close(); }, []);
+  return (
+    <dialog ref={ref} className="sheet" aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onPointerDown={(e) => { if (e.target === ref.current) onClose(); }}>
+      <div className="sheet-in">
+        <header><h2 id={id}>{title}</h2><button type="button" className="icon" aria-label="Close" onClick={onClose}><Icon name="close" /></button></header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+interface Note { text: string; undo?: () => void }
+const Toasts = createContext<(text: string, undo?: () => void) => void>(null!);
+export const useToast = () => useContext(Toasts);
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [note, setNote] = useState<Note | null>(null);
+  const timer = useRef(0);
+  const show = useCallback((text: string, undo?: () => void) => {
+    clearTimeout(timer.current);
+    setNote({ text, undo });
+    timer.current = window.setTimeout(() => setNote(null), undo ? 8000 : 4000);
+  }, []);
+  return (
+    <Toasts value={show}>
+      {children}
+      <div className="toast-slot" role="status">
+        {note && <div className="toast"><span>{note.text}</span>{note.undo && <button onClick={() => { note.undo!(); setNote(null); }}>Undo</button>}</div>}
+      </div>
+    </Toasts>
+  );
+}
+
+export function Field({ label, hint, error, ...input }: { label: string; hint?: string; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} aria-describedby={hint || error ? `${id}-h` : undefined} aria-invalid={error ? true : undefined} {...input} />
+      {(error || hint) && <p id={`${id}-h`} className={error ? 'error' : 'hint'}>{error || hint}</p>}
+    </div>
+  );
+}
+
+/** Runs a form's work once at a time and shows what went wrong next to it. */
+export function useWork() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ text: string; field?: string } | null>(null);
+  const run = (work: () => Promise<unknown>) => async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try { await work(); } catch (x) { setError({ text: x instanceof Error ? x.message : 'Something went wrong.', field: x instanceof ApiError ? x.field : undefined }); } finally { setBusy(false); }
+  };
+  return { busy, error, setError, run };
+}
+
+export function useMonth(): [string, (m: string) => void] {
+  const { today } = useData();
+  const [params, set] = useSearchParams();
+  const m = params.get('m') ?? '';
+  const month = /^20\d{2}-(0[1-9]|1[0-2])$/.test(m) && m <= monthOf(today) ? m : monthOf(today);
+  return [month, (next) => set((p) => { if (next === monthOf(today)) p.delete('m'); else p.set('m', next); return p; }, { replace: true })];
+}
+export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
+  const { today } = useData();
+  return (
+    <div className="months">
+      <button className="icon" aria-label="Previous month" onClick={() => onChange(addMonths(month, -1))}><Icon name="left" /></button>
+      <span aria-live="polite">{showMonth(month)}</span>
+      <button className="icon" aria-label="Next month" disabled={month >= monthOf(today)} onClick={() => onChange(addMonths(month, 1))}><Icon name="right" /></button>
+    </div>
+  );
+}
+
+export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+  const over = value > max;
+  return (
+    <div className={`meter${over ? ' over' : ''}`} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((value / max) * 100))}>
+      <i style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
+    </div>
+  );
+}
+
+const PATHS = {
+  home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', list: 'M5 6h14M5 12h14M5 18h9', budget: 'M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z',
+  trends: 'M4 19h16M7 16v-5M12 16V6M17 16v-8', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18',
+  left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4', cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18z',
+};
+export function Icon({ name }: { name: keyof typeof PATHS }) {
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>;
+}

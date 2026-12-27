@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: kharcha
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "24" }
+      - { key: DB_NAME, value: kharcha }
+      - { key: SIGNUPS, value: "1" }
+      - { key: MONGODB_URI, sync: false }

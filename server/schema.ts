@@ -1,0 +1,27 @@
+import { z } from 'zod';
+import { addDays, isDay } from '../shared/dates.ts';
+import { MAX_AMOUNT } from '../shared/money.ts';
+
+const id = z.string().regex(/^[A-Za-z0-9:-]{1,64}$/);
+const paise = z.number().int('Amounts are whole paise.').max(MAX_AMOUNT);
+const day = z.string().refine((d) => isDay(d) && d >= '2000-01-01' && d <= addDays(new Date().toISOString().slice(0, 10), 1), 'That date is in the future or too far back.');
+
+export const itemSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('expense'), id, amount: paise.positive(), date: day, categoryId: id, note: z.string().max(300), method: z.enum(['upi', 'card', 'cash', 'bank', 'other']), at: z.number().int().min(0) }),
+  z.strictObject({ kind: z.literal('category'), id, name: z.string().trim().min(1).max(40), icon: z.string().min(1).max(16) }),
+  z.strictObject({ kind: z.literal('budget'), id, amount: paise.min(0), categoryId: id.nullable(), from: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/) }),
+]);
+
+export const syncBody = z.strictObject({
+  user: z.string().max(64),
+  since: z.number().int().min(0),
+  ops: z.array(z.strictObject({ op: z.uuid(), base: z.number().int().min(0), deleted: z.boolean(), item: z.looseObject({ id }) })).max(200),
+});
+
+const email = z.email('Check your email address.').max(160).transform((e) => e.toLowerCase());
+const password = z.string().min(10, 'Use at least 10 characters.').max(200);
+export const signupBody = z.strictObject({ name: z.string().trim().min(1, 'Add your name.').max(60), email, password });
+export const loginBody = z.strictObject({ email, password: z.string().min(1).max(200) });
+export const recoverBody = z.strictObject({ email, code: z.string().max(60), password });
+export const changeBody = z.strictObject({ current: z.string().max(200), password });
+export const confirmBody = z.strictObject({ password: z.string().max(200) });
