@@ -1,6 +1,6 @@
-# Kharcha
+# SahiSpend
 
-An expense tracker you can rely on: exact to the paisa, usable with no connection, and careful with your data. *Kharcha* is Hindi for "expense".
+An expense tracker you can rely on: exact to the paisa, usable with no connection, and careful with your data. *Sahi* is Hindi for "right".
 
 It rebuilds [Expense-Tracker-MERN](https://github.com/sudeep05-doc/Expense-Tracker-MERN). Stage 1 was the exact, offline base. Stage 2 adds quick ways to put expenses in.
 
@@ -12,7 +12,7 @@ It rebuilds [Expense-Tracker-MERN](https://github.com/sudeep05-doc/Expense-Track
 | Bank and UPI messages | Paste one or many. OTPs, refunds, reminders and money received are left out, with the reason |
 | Receipt photos and payment screenshots | Choose several at once. The part of the photo with the total is shown beside the amount |
 | Bank and card statements | PDF (with its password), CSV, XLSX, and the web pages some banks save as .xls |
-| Something shared from another app | On Android, once Kharcha is installed |
+| Something shared from another app | On Android, once SahiSpend is installed |
 
 To speak instead of typing, use the microphone on your phone's keyboard.
 

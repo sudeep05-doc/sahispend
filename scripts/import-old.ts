@@ -6,7 +6,7 @@ import { connectDb } from '../server/db.ts';
 import { importOld } from '../server/import.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
-const { OLD_MONGODB_URI, MONGODB_URI, DB_NAME = 'kharcha' } = process.env;
+const { OLD_MONGODB_URI, MONGODB_URI, DB_NAME = 'sahispend' } = process.env;
 if (!OLD_MONGODB_URI || !MONGODB_URI) throw new Error('Set OLD_MONGODB_URI and MONGODB_URI in .env first.');
 const write = process.argv.includes('--write');
 const old = new MongoClient(OLD_MONGODB_URI, { serverSelectionTimeoutMS: 10_000 });

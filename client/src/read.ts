@@ -188,7 +188,7 @@ async function readPhoto(file: Blob, today: string, say: Progress): Promise<File
     }
     return joined;
     };
-    const show = (l: Seen[]) => { if ((globalThis as any).kharchaDebug) console.info('[receipt]', l.map((x) => x.text)); return l; };
+    const show = (l: Seen[]) => { if ((globalThis as any).sahispendDebug) console.info('[receipt]', l.map((x) => x.text)); return l; };
     let receipt = readReceipt(show(inRows(lines)), today);
     // A bill that doesn't add up may have a shadow over it. Even it out, read again, and keep whichever adds up.
     if (!receipt.proved && !looksLikeApp(lines.map((l) => l.text).join('\n'))) {

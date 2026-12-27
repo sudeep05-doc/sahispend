@@ -8,7 +8,7 @@ import { connectDb } from '../server/db.ts';
 import { startLocalMongo } from '../server/localdb.ts';
 
 export async function serve(over: Partial<Config> = {}, limits = false, dist = 'no-such-folder') {
-  const dir = mkdtempSync(join(tmpdir(), 'kharcha-'));
+  const dir = mkdtempSync(join(tmpdir(), 'sahispend-'));
   const mongo = await startLocalMongo(dir, 20_000 + ((process.pid * 7) % 30_000));
   const db = await connectDb(mongo.uri, 'test');
   const app = createApp(db, { production: false, mongoUri: '', dbName: 'test', port: 0, signups: true, ...over }, { limits, dist });
@@ -32,7 +32,7 @@ export function browser(url: string, agent = 'Mozilla/5.0 (Linux; Android 15) Ch
   let cookie = '';
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const res = await fetch(url + path, {
-      method, headers: { 'content-type': 'application/json', 'x-kharcha': '1', 'user-agent': agent, ...(cookie && { cookie }), ...headers },
+      method, headers: { 'content-type': 'application/json', 'x-sahispend': '1', 'user-agent': agent, ...(cookie && { cookie }), ...headers },
       ...(body !== undefined && { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     });
     const set = res.headers.get('set-cookie');

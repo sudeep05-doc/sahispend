@@ -29,7 +29,7 @@ export function AuthScreen() {
   const [slow, setSlow] = useState(false);
   const { busy, error, setError, run } = useWork();
   const waiting = useLiveQuery(async () => (locked && store ? store.outbox.count() : 0), [locked, store]) ?? 0;
-  useEffect(() => { document.title = 'Sign in · Kharcha'; }, []);
+  useEffect(() => { document.title = 'Sign in · SahiSpend'; }, []);
   useEffect(() => { if (!busy) return setSlow(false); const t = setTimeout(() => setSlow(true), 4000); return () => clearTimeout(t); }, [busy]);
 
   const go = (m: Mode) => { setMode(m); setError(null); setForm((f) => ({ ...f, password: '' })); };
@@ -43,7 +43,7 @@ export function AuthScreen() {
   return (
     <div className="auth">
       <header className="auth-side">
-        <p className="brand"><b aria-hidden="true">₹</b>Kharcha</p>
+        <p className="brand"><b aria-hidden="true">₹</b>SahiSpend</p>
         <h1>Know where your money went, down to the paisa.</h1>
         <p>Works without a connection. Your spending is yours: no ads, no bank logins.</p>
       </header>

@@ -42,7 +42,7 @@ export function HomeScreen({ edit }: { edit: (e: Expense | 'new') => void }) {
       {list.length === 0 ? (
         <div className="empty">
           <h2>{expenses.length ? `Nothing recorded in ${showMonth(month)}` : sync.at ? 'Add your first expense' : 'Looking for your expenses'}</h2>
-          <p>{expenses.length || sync.at ? 'It’s saved on this device straight away, even without a connection.' : 'If you’ve used Kharcha before, they’ll appear here once the server answers, which can take a minute. You can add new ones now.'}</p>
+          <p>{expenses.length || sync.at ? 'It’s saved on this device straight away, even without a connection.' : 'If you’ve used SahiSpend before, they’ll appear here once the server answers, which can take a minute. You can add new ones now.'}</p>
           <button className="primary" onClick={() => edit('new')}>Add expense</button>
         </div>
       ) : (

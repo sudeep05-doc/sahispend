@@ -11,7 +11,7 @@ import { actions, assert, chrome, quit, until, wait } from './kit.ts';
 
 let s: Awaited<ReturnType<typeof serve>>;
 let b: Browser;
-const dir = mkdtempSync(join(tmpdir(), 'kharcha-capture-'));
+const dir = mkdtempSync(join(tmpdir(), 'sahispend-capture-'));
 const errors: string[] = [], outside: string[] = [];
 before(async () => { [s, b] = await Promise.all([serve({}, false, 'dist'), chrome()]); });
 after(async () => { await quit(b); await s.stop(); rmSync(dir, { recursive: true }); });

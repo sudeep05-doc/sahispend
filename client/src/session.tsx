@@ -4,9 +4,9 @@ import type { Me, SyncReply } from '../../shared/items.ts';
 import { api, ApiError } from './api.ts';
 import { Store, syncStore } from './store.ts';
 
-const ME = 'kharcha.me';
-const LOCKED = 'kharcha.locked';
-const LEAVING = 'kharcha.leaving';
+const ME = 'sahispend.me';
+const LOCKED = 'sahispend.locked';
+const LEAVING = 'sahispend.leaving';
 const readMe = (): Me | null => { try { return JSON.parse(localStorage.getItem(ME) ?? 'null'); } catch { return null; } };
 
 export interface SyncState { state: 'idle' | 'syncing' | 'offline' | 'waking' | 'error'; at: number | null }
@@ -32,7 +32,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState(readMe);
   const [locked, setLocked] = useState(() => localStorage.getItem(LOCKED) === '1');
   const [sync, setSync] = useState<SyncState>({ state: 'idle', at: null });
-  const store = useMemo(() => (me ? new Store(`kharcha-${me.id}`) : null), [me?.id]);
+  const store = useMemo(() => (me ? new Store(`sahispend-${me.id}`) : null), [me?.id]);
   const busy = useRef<Promise<void> | null>(null);
   const failures = useRef(0);
 
@@ -43,7 +43,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const run = () => syncStore(store, (body) => api<SyncReply>('POST', '/sync', { user: me.id, ...body }));
         // Two tabs share one database, so only one of them syncs at a time.
-        await (navigator.locks ? navigator.locks.request(`kharcha-sync-${me.id}`, run) : run());
+        await (navigator.locks ? navigator.locks.request(`sahispend-sync-${me.id}`, run) : run());
         failures.current = 0;
         setSync({ state: 'idle', at: Date.now() });
       } catch (e) {

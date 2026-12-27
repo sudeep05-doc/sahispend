@@ -10,7 +10,7 @@ const local = config.mongoUri ? null : await startLocalMongo('data/db', 27717);
 const db = openDb(config.mongoUri || local!.uri, config.dbName);
 
 // Listen first. If the database is paused or slow, the app still opens and says so.
-const server = createApp(db, config).listen(config.port, () => console.log(`Kharcha is on http://localhost:${config.port}  (database: ${local ? 'local' : 'MONGODB_URI'})`));
+const server = createApp(db, config).listen(config.port, () => console.log(`SahiSpend is on http://localhost:${config.port}  (database: ${local ? 'local' : 'MONGODB_URI'})`));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {

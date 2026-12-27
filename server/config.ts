@@ -6,7 +6,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     production,
     mongoUri: env.MONGODB_URI || '',
-    dbName: env.DB_NAME || 'kharcha',
+    dbName: env.DB_NAME || 'sahispend',
     port: Number(env.PORT) || 8788,
     // Set SIGNUPS=0 to keep an installation to yourself.
     signups: env.SIGNUPS !== '0',

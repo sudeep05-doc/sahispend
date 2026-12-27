@@ -14,7 +14,7 @@ export async function api<T>(method: string, path: string, body?: unknown, waitM
   try {
     res = await fetch(`/api${path}`, {
       method, credentials: 'same-origin', signal: AbortSignal.timeout(waitMs),
-      headers: { 'x-kharcha': '1', ...(body !== undefined && { 'content-type': 'application/json' }) },
+      headers: { 'x-sahispend': '1', ...(body !== undefined && { 'content-type': 'application/json' }) },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {

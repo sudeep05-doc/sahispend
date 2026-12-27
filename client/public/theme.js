@@ -2,7 +2,7 @@
 (() => {
   const dark = matchMedia('(prefers-color-scheme: dark)');
   window.applyTheme = () => {
-    const choice = localStorage.getItem('kharcha.theme') || 'auto';
+    const choice = localStorage.getItem('sahispend.theme') || 'auto';
     const on = choice === 'dark' || (choice === 'auto' && dark.matches);
     document.documentElement.dataset.theme = on ? 'dark' : 'light';
     document.querySelector('meta[name=theme-color]').content = on ? '#151714' : '#f4f5f2';

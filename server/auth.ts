@@ -46,7 +46,7 @@ function deviceName(agent = ''): string {
 }
 
 export function createSessions(db: Db, config: Config) {
-  const name = config.production ? '__Host-kharcha' : 'kharcha';
+  const name = config.production ? '__Host-sahispend' : 'sahispend';
   const options = { httpOnly: true, secure: config.production, sameSite: 'strict' as const, path: '/' };
   const tokenOf = (req: Request) => req.headers.cookie?.split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? '';
 

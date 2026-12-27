@@ -1,9 +1,9 @@
 // Keeps the app itself on the device. Your data is never cached here: it lives in the app's own database.
-const CACHE = `kharcha-${VERSION}`;
+const CACHE = `sahispend-${VERSION}`;
 const OCR = `ocr-${OCR_VERSION}`;
 const INBOX = 'shared-inbox';
 
-// Another app shared something to Kharcha. Hold it on this device until the app opens and reads it.
+// Another app shared something to SahiSpend. Hold it on this device until the app opens and reads it.
 async function receive(request) {
   const form = await request.formData();
   const inbox = await caches.open(INBOX);
@@ -27,7 +27,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k.startsWith('kharcha-') && k !== CACHE) || (k.startsWith('ocr-') && k !== OCR)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k.startsWith('sahispend-') && k !== CACHE) || (k.startsWith('ocr-') && k !== OCR)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('message', (e) => { if (e.data === 'update') self.skipWaiting(); });
 self.addEventListener('fetch', (e) => {

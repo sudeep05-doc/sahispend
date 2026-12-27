@@ -45,7 +45,7 @@ function Shell() {
   const { list: drafts } = useCapture();
   const review = [...pending.values()].filter((p) => p.state !== 'waiting').length;
   useEffect(() => { if (params.has('add')) { setEditing('new'); setParams((p) => { p.delete('add'); return p; }, { replace: true }); } }, [params, setParams]);
-  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? (pathname === '/check' ? 'Check' : 'Review')} · Kharcha`; }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); document.title = `${PAGES.find((p) => p.to === pathname)?.name ?? (pathname === '/check' ? 'Check' : 'Review')} · SahiSpend`; }, [pathname]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target as HTMLElement).closest('input, select, textarea, dialog')) { e.preventDefault(); setEditing('new'); }
@@ -58,7 +58,7 @@ function Shell() {
     <div className={`shell${pathname === '/settings' || pathname === '/review' || pathname === '/check' ? ' quiet' : ''}`}>
       <a className="skip" href="#main">Skip to content</a>
       <aside>
-        <Link to="/" className="brand"><b aria-hidden="true">₹</b>Kharcha</Link>
+        <Link to="/" className="brand"><b aria-hidden="true">₹</b>SahiSpend</Link>
         <nav aria-label="Main">{PAGES.map((p) => <NavLink key={p.to} to={p.to} end={p.to === '/'}><Icon name={p.icon} /><span>{p.name}</span></NavLink>)}</nav>
         <button className="primary add" onClick={() => setEditing('new')} aria-keyshortcuts="n"><Icon name="plus" /><span>Add expense</span></button>
         <SyncNote />

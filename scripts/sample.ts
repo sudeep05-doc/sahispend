@@ -35,7 +35,7 @@ for (let k = -7; k <= 0; k++) {
 const from = addMonths(now, -7);
 const budgets: Item[] = ([[null, 26000], ['food', 3000], ['groceries', 3500], ['transport', 1200], ['shopping', 1000]] as [string | null, number][]).map(([c, n]) => ({ kind: 'budget', id: budgetId(c, from), categoryId: c, from, amount: n * 100 }));
 
-const headers: Record<string, string> = { 'content-type': 'application/json', 'x-kharcha': '1' };
+const headers: Record<string, string> = { 'content-type': 'application/json', 'x-sahispend': '1' };
 const up = await fetch(`${base}/api/auth/signup`, { method: 'POST', headers, body: JSON.stringify(SAMPLE) });
 const { user, error } = await up.json();
 if (!up.ok) throw new Error(error);

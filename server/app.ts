@@ -31,7 +31,7 @@ export function createApp(db: Db, config: Config, options: { limits?: boolean; d
     res.set('cache-control', 'no-store');
     if (!db.ready) throw waking();
     // Other websites can't add this header without permission, which this server never gives.
-    if (req.method !== 'GET' && req.headers['x-kharcha'] !== '1') throw new Problem(403, 'not_app', 'This request didn’t come from the app.');
+    if (req.method !== 'GET' && req.headers['x-sahispend'] !== '1') throw new Problem(403, 'not_app', 'This request didn’t come from the app.');
     next();
   });
   const small = express.json({ limit: '10kb' });

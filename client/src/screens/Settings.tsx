@@ -88,7 +88,7 @@ export function SettingsScreen() {
   const [cat, setCat] = useState<Category | 'new' | null>(null);
   const [secure, setSecure] = useState<'password' | 'code' | 'delete' | null>(null);
   const [devices, setDevices] = useState<Device[] | string | null>(null);
-  const [theme, setTheme] = useState(localStorage.getItem('kharcha.theme') ?? 'auto');
+  const [theme, setTheme] = useState(localStorage.getItem('sahispend.theme') ?? 'auto');
   const [leaving, setLeaving] = useState(false);
   const load = useCallback(() => api<{ devices: Device[] }>('GET', '/auth/devices').then((r) => setDevices(r.devices), (e: Error) => setDevices(e.message)), []);
   useEffect(() => { void load(); }, [load]);
@@ -113,7 +113,7 @@ export function SettingsScreen() {
       </section>
       <section className="panel">
         <h2>Appearance</h2>
-        <div className="chips small" role="radiogroup" aria-label="Appearance">{[['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, n]) => <label key={v}><input type="radio" name="theme" checked={theme === v} onChange={() => { setTheme(v!); localStorage.setItem('kharcha.theme', v!); (window as any).applyTheme(); }} /><span>{n}</span></label>)}</div>
+        <div className="chips small" role="radiogroup" aria-label="Appearance">{[['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, n]) => <label key={v}><input type="radio" name="theme" checked={theme === v} onChange={() => { setTheme(v!); localStorage.setItem('sahispend.theme', v!); (window as any).applyTheme(); }} /><span>{n}</span></label>)}</div>
       </section>
       <section className="panel">
         <header><h2>Categories</h2><button onClick={() => setCat('new')}>New category</button></header>
@@ -123,8 +123,8 @@ export function SettingsScreen() {
         <h2>Your data</h2>
         <p className="hint">{expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}. Downloads work without a connection.</p>
         <div className="row">
-          <button onClick={() => { download(`kharcha-${today}.csv`, toCsv(expenses, (id) => category(id).name), 'text/csv'); toast('Spreadsheet downloaded'); }}>Spreadsheet (CSV)</button>
-          <button onClick={() => { download(`kharcha-backup-${today}.json`, toBackup(expenses, categories, budgets), 'application/json'); toast('Backup downloaded'); }}>Full backup (JSON)</button>
+          <button onClick={() => { download(`sahispend-${today}.csv`, toCsv(expenses, (id) => category(id).name), 'text/csv'); toast('Spreadsheet downloaded'); }}>Spreadsheet (CSV)</button>
+          <button onClick={() => { download(`sahispend-backup-${today}.json`, toBackup(expenses, categories, budgets), 'application/json'); toast('Backup downloaded'); }}>Full backup (JSON)</button>
         </div>
       </section>
       <section className="panel">

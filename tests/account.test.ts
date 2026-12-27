@@ -50,12 +50,12 @@ test('unknown and known emails look the same', async () => {
 });
 test('other websites can’t act for a signed-in person', async () => {
   const a = await join('csrf1');
-  assert.equal((await a.b.post('/auth/logout', {}, { 'x-kharcha': '' })).status, 403);
+  assert.equal((await a.b.post('/auth/logout', {}, { 'x-sahispend': '' })).status, 403);
   assert.equal((await a.b.get('/auth/me')).status, 200);
 });
 test('a stolen or invented cookie doesn’t work', async () => {
   const b = browser(s.url);
-  for (const c of ['', 'kharcha=', 'kharcha=abc', 'kharcha=undefined']) { b.cookie = c; assert.equal((await b.post('/sync', { user: 'x', since: 0, ops: [] })).status, 401); }
+  for (const c of ['', 'sahispend=', 'sahispend=abc', 'sahispend=undefined']) { b.cookie = c; assert.equal((await b.post('/sync', { user: 'x', since: 0, ops: [] })).status, 401); }
   const a = await join('gone1');
   const copy = a.b.cookie;
   await a.b.post('/auth/logout');

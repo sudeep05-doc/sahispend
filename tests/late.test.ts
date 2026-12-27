@@ -19,7 +19,7 @@ test('a server that starts before its database recovers by itself', async (t) =>
   const early = await b.post('/auth/login', { email: 'a@example.com', password: 'x' });
   assert.deepEqual([early.status, early.body.code], [503, 'waking']);
 
-  const dir = mkdtempSync(join(tmpdir(), 'kharcha-'));
+  const dir = mkdtempSync(join(tmpdir(), 'sahispend-'));
   const mongo = await startLocalMongo(dir, port);
   try {
     let status = 503;
